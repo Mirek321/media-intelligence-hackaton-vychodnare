@@ -1,0 +1,10 @@
+# Prevent COPY . from overwriting the venv we copy from deps stage
+.venv
+venv
+__pycache__
+.git
+.pytest_cache
+.ruff_cache
+*.pyc
+.env
+*.md

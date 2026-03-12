@@ -1,0 +1,22 @@
+# Run: docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up --build
+services:
+  api:
+    build:
+      context: .
+      target: development
+    volumes:
+      - .:/app  # sync local code into container for hot reload
+      - /app/.venv  # preserve container's venv (don't overwrite with host .venv)
+    environment:
+      PORT: ${PORT:-8000}
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-media}
+      POSTGRES_USER: ${POSTGRES_USER:-media}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-media}
+    command: >
+      /app/.venv/bin/uvicorn src.api:app
+      --host 0.0.0.0
+      --port ${PORT:-8000}
+      --reload
+    restart: no
