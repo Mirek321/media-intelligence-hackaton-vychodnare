@@ -10,9 +10,14 @@ from src.scraper.links import ALL_LINKS
 
 def run_scraping_pipeline(
 	urls: Sequence[UrlGroup] | None = None,
+	**scraper_kwargs: Any,
 ) -> list[Dict[str, Any]]:
 	"""Run scraping with feed-based scraper and configured concurrency."""
 	settings = get_settings()
 	scraper = NewsFeedScraper()
 	target_urls = urls if urls is not None else ALL_LINKS
-	return scraper.run(target_urls, max_workers=settings.scraper_max_workers)
+	return scraper.run(
+		target_urls,
+		max_workers=settings.scraper_max_workers,
+		**scraper_kwargs,
+	)

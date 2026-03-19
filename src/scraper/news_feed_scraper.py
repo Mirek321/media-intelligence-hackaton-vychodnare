@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from importlib import import_module
 from typing import Any, Dict, List
 
@@ -28,6 +29,8 @@ class NewsFeedScraper(BaseScraper):
 		feedparser = import_module("feedparser")
 		raw_entry_limit = kwargs.get("feed_entry_limit")
 		entry_limit: int | None = int(raw_entry_limit) if raw_entry_limit is not None else None
+		raw_article_workers = kwargs.get("article_workers", 4)
+		article_workers: int = max(1, int(raw_article_workers))
 
 		parsed = feedparser.parse(url)
 		if getattr(parsed, "bozo", False) and not getattr(parsed, "entries", None):
@@ -44,17 +47,34 @@ class NewsFeedScraper(BaseScraper):
 		entries = list(getattr(parsed, "entries", []))
 		if entry_limit is not None:
 			entries = entries[:entry_limit]
-		articles: List[Dict[str, Any]] = []
+		entry_payloads: list[dict[str, str | None]] = []
 		for entry in entries:
 			entry_link = entry.get("link")
 			if not entry_link:
 				continue
+			entry_payloads.append(
+				{
+					"link": entry_link,
+					"title": entry.get("title"),
+					"published": entry.get("published") or entry.get("updated"),
+				}
+			)
 
-			article_payload = self._extract_article(entry_link, **kwargs)
-			if article_payload is None:
-				continue
-			
-			articles.append(article_payload)
+		articles: List[Dict[str, Any]] = []
+		with ThreadPoolExecutor(max_workers=min(article_workers, max(1, len(entry_payloads)))) as executor:
+			future_to_entry: dict[Future[Dict[str, Any] | None], dict[str, str | None]] = {
+				executor.submit(self._extract_article, payload["link"] or "", **kwargs): payload
+				for payload in entry_payloads
+			}
+
+			for future in as_completed(future_to_entry):
+				entry_payload = future_to_entry[future]
+				article_payload = future.result()
+				if article_payload is None:
+					continue
+				article_payload["feed_entry_title"] = entry_payload["title"]
+				article_payload["feed_entry_published"] = entry_payload["published"]
+				articles.append(article_payload)
 
 		success_count = sum(1 for article in articles if article.get("scrape_success"))
 		return {
