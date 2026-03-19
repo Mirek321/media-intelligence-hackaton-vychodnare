@@ -43,6 +43,25 @@ class LLMSettings(BaseSettings):
     )
 
 
+class TopicClassifierSettings(BaseSettings):
+    """Topic classifier defaults and thresholds."""
+
+    model_name: str = "all-MiniLM-L6-v2"
+    primary_threshold: float = 0.28
+    secondary_threshold: float = 0.22
+    drop_margin: float = 0.15
+    max_labels: int = 3
+    body_char_limit: int = 512
+
+    model_config = SettingsConfigDict(
+        env_prefix="TOPIC_",
+        env_file=(".env", "env.prod"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+
 @functools.lru_cache()
 def get_settings() -> Settings:
     return Settings()
@@ -51,6 +70,11 @@ def get_settings() -> Settings:
 @functools.lru_cache()
 def get_llm_settings() -> LLMSettings:
     return LLMSettings()
+
+
+@functools.lru_cache()
+def get_topic_classifier_settings() -> TopicClassifierSettings:
+    return TopicClassifierSettings()
 
 
 def initialize_app() -> None:
