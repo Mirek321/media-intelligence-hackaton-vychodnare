@@ -50,11 +50,7 @@ class NewsFeedScraper(BaseScraper):
 			article_payload = self._extract_article(entry_link, **kwargs)
 			if article_payload is None:
 				continue
-
-			article_payload["feed_entry_title"] = entry.get("title")
-			article_payload["feed_entry_published"] = (
-				entry.get("published") or entry.get("updated")
-			)
+			
 			articles.append(article_payload)
 
 		success_count = sum(1 for article in articles if article.get("scrape_success"))
@@ -64,7 +60,6 @@ class NewsFeedScraper(BaseScraper):
 			"articles": articles,
 			"total_entries_seen": len(entries),
 			"successful_articles": success_count,
-			"source": "feed+trafilatura",
 			"scrape_success": success_count > 0,
 			"error": None if success_count > 0 else "no_article_extracted",
 		}
@@ -104,7 +99,6 @@ class NewsFeedScraper(BaseScraper):
 						"text": text,
 						"author": payload.get("author"),
 						"published_date": payload.get("date"),
-						"source": "trafilatura",
 						"scrape_success": True,
 						"error": None,
 					}
@@ -119,7 +113,6 @@ class NewsFeedScraper(BaseScraper):
 				"text": fallback_text,
 				"author": None,
 				"published_date": None,
-				"source": "trafilatura",
 				"scrape_success": True,
 				"error": None,
 			}
@@ -147,7 +140,6 @@ class NewsFeedScraper(BaseScraper):
 			"text": None,
 			"author": None,
 			"published_date": None,
-			"source": "trafilatura",
 			"scrape_success": False,
 			"error": message,
 		}
