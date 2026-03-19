@@ -73,6 +73,15 @@ wheels = [
 ]
 
 [[package]]
+name = "dnspython"
+version = "1.16.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ec/c5/14bcd63cb6d06092a004793399ec395405edf97c2301dfdc146dfbd5beed/dnspython-1.16.0.zip", hash = "sha256:36c5e8e38d4369a08b6780b7f27d790a292b2b08eea01607865bf0936c558e01", size = 266364, upload-time = "2018-12-08T19:54:12.883Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ec/d3/3aa0e7213ef72b8585747aa0e271a9523e713813b9a20177ebe1e939deb0/dnspython-1.16.0-py2.py3-none-any.whl", hash = "sha256:f69c21288a962f4da86e56c4905b49d11aba7938d3d740e80d9e366ee4f1632d", size = 188353, upload-time = "2018-12-08T19:52:32.154Z" },
+]
+
+[[package]]
 name = "fastapi"
 version = "0.135.1"
 source = { registry = "https://pypi.org/simple" }
@@ -220,6 +229,7 @@ dependencies = [
     { name = "httpx" },
     { name = "openai" },
     { name = "pydantic-settings" },
+    { name = "pymongo" },
     { name = "pytest" },
     { name = "uvicorn" },
 ]
@@ -230,6 +240,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "openai", specifier = ">=2.29.0" },
     { name = "pydantic-settings", specifier = ">=2.13.1" },
+    { name = "pymongo", extras = ["srv"], specifier = "==4.7.2" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "uvicorn", specifier = ">=0.41.0" },
 ]
@@ -378,6 +389,26 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/b0/77/a5b8c569bf593b0140bde72ea885a803b82086995367bf2037de0159d924/pygments-2.19.2.tar.gz", hash = "sha256:636cb2477cec7f8952536970bc533bc43743542f70392ae026374600add5b887", size = 4968631, upload-time = "2025-06-21T13:39:12.283Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c7/21/705964c7812476f378728bdf590ca4b771ec72385c533964653c68e86bdc/pygments-2.19.2-py3-none-any.whl", hash = "sha256:86540386c03d588bb81d44bc3928634ff26449851e99741617ecb9037ee5ec0b", size = 1225217, upload-time = "2025-06-21T13:39:07.939Z" },
+]
+
+[[package]]
+name = "pymongo"
+version = "4.7.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dnspython" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/af/7a/3401c2f16bff666e7b2d0416a345e2cb4059d27c98cb80aad66cb82dda69/pymongo-4.7.2.tar.gz", hash = "sha256:9024e1661c6e40acf468177bf90ce924d1bc681d2b244adda3ed7b2f4c4d17d7", size = 1482991, upload-time = "2024-05-07T20:41:19.827Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/49/dc9cdf4752e861a7d9de9d6960f777f21b494b6a5b028d09ae7946afa463/pymongo-4.7.2-cp312-cp312-macosx_10_9_x86_64.whl", hash = "sha256:12c466e02133b7f8f4ff1045c6b5916215c5f7923bc83fd6e28e290cba18f9f6", size = 486483, upload-time = "2024-05-07T20:39:46.894Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/76/f2bd589fedc713c59baa4834c819e6331fcd167ab9e0d99b6ba19d7ff438/pymongo-4.7.2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:f91073049c43d14e66696970dd708d319b86ee57ef9af359294eee072abaac79", size = 486198, upload-time = "2024-05-07T20:39:48.95Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/1c/9f564f73790db6b4f08d3444a2ee95d847676343baa602d0e05b664707af/pymongo-4.7.2-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:87032f818bf5052ab742812c715eff896621385c43f8f97cdd37d15b5d394e95", size = 688998, upload-time = "2024-05-07T20:39:51.22Z" },
+    { url = "https://files.pythonhosted.org/packages/62/5b/f81bd28056c017b78dfc97a421cc7213075071f876a769e017a9a81af977/pymongo-4.7.2-cp312-cp312-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:6a87eef394039765679f75c6a47455a4030870341cb76eafc349c5944408c882", size = 700009, upload-time = "2024-05-07T20:39:53.741Z" },
+    { url = "https://files.pythonhosted.org/packages/66/cc/e5b7367dba6582c5c73d610bed96401a2fa22ae480a46c0eb4f5391147cc/pymongo-4.7.2-cp312-cp312-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:d275596f840018858757561840767b39272ac96436fcb54f5cac6d245393fd97", size = 695180, upload-time = "2024-05-07T20:39:55.883Z" },
+    { url = "https://files.pythonhosted.org/packages/39/f8/41a224fd0229c3b6ee15faa1050159a95ba2a053d54cc12ca47093f3ee38/pymongo-4.7.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:82102e353be13f1a6769660dd88115b1da382447672ba1c2662a0fbe3df1d861", size = 686821, upload-time = "2024-05-07T20:39:57.672Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/2e/e6cedb7ba04220102ee080a954af41ce6ea0510a1e6152a81e0184227512/pymongo-4.7.2-cp312-cp312-manylinux_2_5_i686.manylinux1_i686.manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:194065c9d445017b3c82fb85f89aa2055464a080bde604010dc8eb932a6b3c95", size = 677230, upload-time = "2024-05-07T20:39:59.375Z" },
+    { url = "https://files.pythonhosted.org/packages/36/86/c4ef5e07931da7006d76e3eaf3ff90712a9b85ddfaddbdff768ae51e322e/pymongo-4.7.2-cp312-cp312-win32.whl", hash = "sha256:db4380d1e69fdad1044a4b8f3bb105200542c49a0dde93452d938ff9db1d6d29", size = 480560, upload-time = "2024-05-07T20:40:01.93Z" },
+    { url = "https://files.pythonhosted.org/packages/35/21/483d2ef4580b0ee8a44647bfe18356e994ee9d1800f8c9ef56f60ffc5f32/pymongo-4.7.2-cp312-cp312-win_amd64.whl", hash = "sha256:fadc6e8db7707c861ebe25b13ad6aca19ea4d2c56bf04a26691f46c23dadf6e4", size = 485074, upload-time = "2024-05-07T20:40:04.198Z" },
 ]
 
 [[package]]
