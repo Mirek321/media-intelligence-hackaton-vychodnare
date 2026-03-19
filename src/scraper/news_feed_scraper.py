@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import time
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from importlib import import_module
-from typing import Any, Dict, List
+from collections.abc import Mapping
+from typing import Any, Callable, Dict, List
 
 import httpx
 
@@ -24,17 +26,56 @@ DEFAULT_HEADERS: dict[str, str] = {
 class NewsFeedScraper(BaseScraper):
 	"""Scrape RSS/Atom feeds and extract full text from linked articles."""
 
+	def __init__(self) -> None:
+		self._feedparser = import_module("feedparser")
+		self._trafilatura = import_module("trafilatura")
+		self._http_client = httpx.Client(
+			headers=DEFAULT_HEADERS,
+			limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
+			follow_redirects=True,
+			timeout=12.0,
+		)
+
+	def __del__(self) -> None:
+		try:
+			self._http_client.close()
+		except Exception:
+			pass
+
 	def scrape_url(self, url: str, **kwargs: Any) -> Dict[str, Any] | None:
 		"""Scrape one feed URL and return extracted article payloads."""
-		feedparser = import_module("feedparser")
+		t0_total = time.perf_counter()
+		timing_enabled = bool(kwargs.get("timing", True))
+		timing_hook = kwargs.get("timing_hook")
+		if timing_hook is not None and not callable(timing_hook):
+			raise TypeError("timing_hook must be callable when provided.")
+
 		raw_entry_limit = kwargs.get("feed_entry_limit")
 		entry_limit: int | None = int(raw_entry_limit) if raw_entry_limit is not None else None
-		raw_article_workers = kwargs.get("article_workers", 4)
+		raw_article_workers = kwargs.get("article_workers", 2)
 		article_workers: int = max(1, int(raw_article_workers))
 
-		parsed = feedparser.parse(url)
+		t0_parse = time.perf_counter()
+		parsed = self._feedparser.parse(url)
+		parse_seconds = time.perf_counter() - t0_parse
 		if getattr(parsed, "bozo", False) and not getattr(parsed, "entries", None):
 			bozo_error = str(getattr(parsed, "bozo_exception", "feed_parse_failed"))
+			self._emit_timing(
+				enabled=timing_enabled,
+				hook=timing_hook,
+				metrics={
+					"feed_url": url,
+					"parse_seconds": round(parse_seconds, 4),
+					"extract_seconds": 0.0,
+					"total_seconds": round(time.perf_counter() - t0_total, 4),
+					"entry_count": 0,
+					"entry_link_count": 0,
+					"article_success_count": 0,
+					"article_workers": article_workers,
+					"bozo": True,
+					"error": bozo_error,
+				},
+			)
 			return {
 				"feed_url": url,
 				"feed_title": None,
@@ -60,20 +101,53 @@ class NewsFeedScraper(BaseScraper):
 			)
 
 		articles: List[Dict[str, Any]] = []
-		with ThreadPoolExecutor(max_workers=min(article_workers, max(1, len(entry_payloads)))) as executor:
-			future_to_entry: dict[Future[Dict[str, Any] | None], dict[str, str | None]] = {
-				executor.submit(self._extract_article, payload["link"] or "", **kwargs): payload
-				for payload in entry_payloads
-			}
-
-			for future in as_completed(future_to_entry):
-				entry_payload = future_to_entry[future]
-				article_payload = future.result()
+		article_durations: list[float] = []
+		t0_extract = time.perf_counter()
+		if article_workers == 1:
+			for payload in entry_payloads:
+				article_payload, elapsed = self._extract_article_timed(payload["link"] or "", **kwargs)
+				article_durations.append(elapsed)
 				if article_payload is None:
 					continue
 				articles.append(article_payload)
+		else:
+			with ThreadPoolExecutor(max_workers=min(article_workers, max(1, len(entry_payloads)))) as executor:
+				future_to_entry: dict[Future[tuple[Dict[str, Any] | None, float]], dict[str, str | None]] = {
+					executor.submit(self._extract_article_timed, payload["link"] or "", **kwargs): payload
+					for payload in entry_payloads
+				}
+
+				for future in as_completed(future_to_entry):
+					entry_payload = future_to_entry[future]
+					article_payload, elapsed = future.result()
+					article_durations.append(elapsed)
+					if article_payload is None:
+						continue
+					articles.append(article_payload)
+		extract_seconds = time.perf_counter() - t0_extract
 
 		success_count = sum(1 for article in articles if article.get("scrape_success"))
+		avg_article_seconds = (
+			sum(article_durations) / len(article_durations) if article_durations else 0.0
+		)
+		self._emit_timing(
+			enabled=timing_enabled,
+			hook=timing_hook,
+			metrics={
+				"feed_url": url,
+				"parse_seconds": round(parse_seconds, 4),
+				"extract_seconds": round(extract_seconds, 4),
+				"total_seconds": round(time.perf_counter() - t0_total, 4),
+				"entry_count": len(entries),
+				"entry_link_count": len(entry_payloads),
+				"article_success_count": success_count,
+				"article_workers": article_workers,
+				"avg_article_seconds": round(avg_article_seconds, 4),
+				"bozo": bool(getattr(parsed, "bozo", False)),
+				"error": None,
+			},
+		)
+
 		return {
 			"feed_url": url,
 			"feed_title": getattr(parsed, "feed", {}).get("title"),
@@ -91,16 +165,36 @@ class NewsFeedScraper(BaseScraper):
 		headers: dict[str, str] = dict(DEFAULT_HEADERS)
 		headers.update(kwargs.get("headers", {}))
 
-		trafilatura_module = import_module("trafilatura")
-		downloader = trafilatura_module.fetch_url
-		extractor = trafilatura_module.extract
+		downloader = self._trafilatura.fetch_url
+		extractor = self._trafilatura.extract
+		bare_extraction = getattr(self._trafilatura, "bare_extraction", None)
 
-		downloaded = downloader(url)
+		downloaded = self._download_with_httpx(
+			url=url,
+			timeout=timeout,
+			headers=headers,
+			client=self._http_client,
+		)
 		if not downloaded:
-			downloaded = self._download_with_httpx(url=url, timeout=timeout, headers=headers)
+			downloaded = downloader(url)
 
 		if not downloaded:
 			return self._error_payload(url=url, message="download_failed")
+
+		if callable(bare_extraction):
+			payload = bare_extraction(downloaded, with_metadata=True, include_comments=False)
+			if payload:
+				text = self._payload_get(payload, "text")
+				if text and len(text) >= min_text_length:
+					return {
+						"url": self._payload_get(payload, "url") or url,
+						"title": self._payload_get(payload, "title"),
+						"text": text,
+						"author": self._payload_get(payload, "author"),
+						"published_date": self._payload_get(payload, "date"),
+						"scrape_success": True,
+						"error": None,
+					}
 
 		extracted_json = extractor(
 			downloaded,
@@ -139,12 +233,29 @@ class NewsFeedScraper(BaseScraper):
 
 		return self._error_payload(url=url, message="extraction_failed_or_too_short")
 
+	def _extract_article_timed(self, url: str, **kwargs: Any) -> tuple[Dict[str, Any] | None, float]:
+		"""Run article extraction and return (payload, elapsed_seconds)."""
+		t0 = time.perf_counter()
+		payload = self._extract_article(url, **kwargs)
+		return payload, time.perf_counter() - t0
+
 	@staticmethod
-	def _download_with_httpx(url: str, timeout: float, headers: dict[str, str]) -> str | None:
+	def _download_with_httpx(
+		url: str,
+		timeout: float,
+		headers: dict[str, str],
+		client: httpx.Client | None = None,
+	) -> str | None:
 		"""Fallback downloader for sites where trafilatura.fetch_url fails."""
 		try:
-			with httpx.Client(headers=headers, timeout=timeout, follow_redirects=True) as client:
-				response = client.get(url)
+			request_client = client
+			if request_client is None:
+				with httpx.Client(headers=headers, timeout=timeout, follow_redirects=True) as temp_client:
+					response = temp_client.get(url)
+					if response.status_code == 200 and response.text:
+						return response.text
+			else:
+				response = request_client.get(url, headers=headers, timeout=timeout)
 				if response.status_code == 200 and response.text:
 					return response.text
 		except Exception:
@@ -163,3 +274,22 @@ class NewsFeedScraper(BaseScraper):
 			"scrape_success": False,
 			"error": message,
 		}
+
+	@staticmethod
+	def _payload_get(payload: Any, key: str) -> Any:
+		"""Read a field from either mapping-like or object-like extraction payloads."""
+		if isinstance(payload, Mapping):
+			return payload.get(key)
+		return getattr(payload, key, None)
+
+	@staticmethod
+	def _emit_timing(
+		enabled: bool,
+		hook: Callable[[Dict[str, Any]], Any] | None,
+		metrics: Dict[str, Any],
+	) -> None:
+		"""Emit timing metrics outside returned data payloads."""
+		if hook is not None:
+			hook(metrics)
+		if enabled:
+			print(f"[scraper-timing] {json.dumps(metrics, ensure_ascii=False)}")
