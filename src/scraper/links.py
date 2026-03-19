@@ -1,16 +1,16 @@
-from typing import List
+from typing import Dict, List
 
 
-DE: List[str] = [
-    "https://example.com"
-]
+DE: Dict[str, str] = {
+    "Der Spiegel": "https://www.spiegel.de/schlagzeilen/index.rss",
+}
 
-CZ: List[str] = [
-    "https://example.com"
-]
+CZ: Dict[str, str] = {
+    "ČT24": "https://ct24.ceskatelevize.cz/rss/hlavni-zpravy",
+}
 
-INTER: List[str] = [
-    "https://example.com"
-]
+INTER: Dict[str, str] = {
+    "BBC World News": "http://feeds.bbci.co.uk/news/world/rss.xml",
+}
 
-ALL_LINKS: List[List[str]] = [DE, CZ, INTER]
+ALL_LINKS: List[Dict[str, str]] = [DE, CZ, INTER]
