@@ -39,7 +39,6 @@ class NewsFeedScraper(BaseScraper):
 				"feed_url": url,
 				"feed_title": None,
 				"articles": [],
-				"source": "feed+trafilatura",
 				"scrape_success": False,
 				"error": bozo_error,
 			}
@@ -72,8 +71,6 @@ class NewsFeedScraper(BaseScraper):
 				article_payload = future.result()
 				if article_payload is None:
 					continue
-				article_payload["feed_entry_title"] = entry_payload["title"]
-				article_payload["feed_entry_published"] = entry_payload["published"]
 				articles.append(article_payload)
 
 		success_count = sum(1 for article in articles if article.get("scrape_success"))
