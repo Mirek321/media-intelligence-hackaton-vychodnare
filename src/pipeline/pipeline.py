@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Sequence
+from typing import Any, Dict, List, Sequence
 
 from src.config import get_settings
 from src.scraper.news_feed_scraper import NewsFeedScraper
@@ -15,7 +15,7 @@ def run_scraping_pipeline(
 	"""Run scraping with feed-based scraper and configured concurrency."""
 	settings = get_settings()
 	scraper = NewsFeedScraper()
-	target_urls = urls if urls is not None else ALL_LINKS
+	target_urls: Sequence[Dict[str, str] | list[str]] | List[Dict[str, str]] = urls if urls is not None else ALL_LINKS
 	return scraper.run(
 		target_urls,
 		max_workers=settings.scraper_max_workers,
