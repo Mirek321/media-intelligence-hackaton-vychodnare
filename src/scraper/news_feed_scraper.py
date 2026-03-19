@@ -26,7 +26,8 @@ class NewsFeedScraper(BaseScraper):
 	def scrape_url(self, url: str, **kwargs: Any) -> Dict[str, Any] | None:
 		"""Scrape one feed URL and return extracted article payloads."""
 		feedparser = import_module("feedparser")
-		entry_limit: int = int(kwargs.get("feed_entry_limit", 5))
+		raw_entry_limit = kwargs.get("feed_entry_limit")
+		entry_limit: int | None = int(raw_entry_limit) if raw_entry_limit is not None else None
 
 		parsed = feedparser.parse(url)
 		if getattr(parsed, "bozo", False) and not getattr(parsed, "entries", None):
@@ -40,7 +41,9 @@ class NewsFeedScraper(BaseScraper):
 				"error": bozo_error,
 			}
 
-		entries = list(getattr(parsed, "entries", []))[:entry_limit]
+		entries = list(getattr(parsed, "entries", []))
+		if entry_limit is not None:
+			entries = entries[:entry_limit]
 		articles: List[Dict[str, Any]] = []
 		for entry in entries:
 			entry_link = entry.get("link")
