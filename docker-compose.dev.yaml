@@ -8,15 +8,12 @@ services:
       - .:/app  # sync local code into container for hot reload
       - /app/.venv  # preserve container's venv (don't overwrite with host .venv)
     environment:
-      PORT: ${PORT:-8000}
-      DB_HOST: db
-      DB_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-media}
-      POSTGRES_USER: ${POSTGRES_USER:-media}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-media}
+      APP_PORT: ${APP_PORT:-8000}
+      MONGO_URI: ${MONGO_URI:-mongodb://db:27017}
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-media_intelligence}
     command: >
       /app/.venv/bin/uvicorn src.api:app
       --host 0.0.0.0
-      --port ${PORT:-8000}
+      --port ${APP_PORT:-8000}
       --reload
     restart: no
