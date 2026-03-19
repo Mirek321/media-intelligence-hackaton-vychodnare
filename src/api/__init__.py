@@ -27,7 +27,9 @@ app = FastAPI(
 
 @app.get("/", tags=["Core"])
 async def docs_redirect():
-    """Redirect to the docs."""
+    """Serve a stable root endpoint for production and docs redirect for development."""
+    if settings.is_production:
+        return {"status": "ok", "service": "Lakmoos Media Intelligence API"}
     return RedirectResponse(url="/docs")
 
 
