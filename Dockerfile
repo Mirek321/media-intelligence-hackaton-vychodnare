@@ -16,9 +16,11 @@ FROM base AS production
 COPY --from=deps /app/.venv /app/.venv
 COPY . .
 ENV PATH="/app/.venv/bin:$PATH"
+ENV APP_ENV=production \
+    APP_PORT=8000
 # App entrypoint is src/api/__init__.py exposing "app"
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/bin/sh", "-c", "/app/.venv/bin/uvicorn src.api:app --host 0.0.0.0 --port ${PORT:-${APP_PORT:-8000}}"]
 
 # --------- development stage ----------
 FROM base AS development

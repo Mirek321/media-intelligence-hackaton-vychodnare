@@ -20,9 +20,9 @@ def get_llm_client() -> AzureOpenAI:
     settings = get_llm_settings()
 
     return AzureOpenAI(
-        api_version=settings.llm_azure_api_version,
-        azure_endpoint=settings.llm_azure_endpoint,
-        api_key=settings.llm_azure_api_key,
+        api_version=settings.azure_api_version,
+        azure_endpoint=settings.azure_endpoint,
+        api_key=settings.azure_api_key,
     )
 
 
@@ -39,12 +39,12 @@ def llm_call(
 
     response = client.chat.completions.create(
         messages=messages,
-        model=settings.llm_azure_deployment,
-        max_tokens=settings.llm_max_completion_tokens,
-        temperature=settings.llm_temperature,
-        top_p=settings.llm_top_p,
-        frequency_penalty=settings.llm_frequency_penalty,
-        presence_penalty=settings.llm_presence_penalty,
+        model=settings.azure_deployment,
+        max_tokens=settings.max_completion_tokens,
+        temperature=settings.temperature,
+        top_p=settings.top_p,
+        frequency_penalty=settings.frequency_penalty,
+        presence_penalty=settings.presence_penalty,
     )
 
     return response.choices[0].message.content or ""
