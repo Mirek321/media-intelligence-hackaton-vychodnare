@@ -4,7 +4,7 @@ from openai import AsyncOpenAI
 
 client = AsyncOpenAI(
     base_url="https://llm.ai.e-infra.cz/v1",
-    api_key=os.environ.get("E_INFRA_API_TOKEN", "sk-8b561b3bec4443adb064c6147868f4ec"),
+    api_key=os.environ.get("E_INFRA_API_TOKEN", ""),
 )
 
 semaphore = asyncio.Semaphore(4)
