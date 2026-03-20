@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     key_example: str = "example"
     logging_level: str = "info"
     feed_timeout_seconds: float = 8.0
+    scraper_max_workers: int = 8
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",
