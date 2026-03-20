@@ -8,28 +8,13 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-
-# ---------------------------------------------------------------------------
-# Health
-# ---------------------------------------------------------------------------
-
 class HealthResponse(BaseModel):
     status: str
-
-
-# ---------------------------------------------------------------------------
-# Sources / meta
-# ---------------------------------------------------------------------------
 
 class SourcesResponse(BaseModel):
     sources: list[str]
     countries: list[str]
     topics: list[str]
-
-
-# ---------------------------------------------------------------------------
-# Articles
-# ---------------------------------------------------------------------------
 
 class EnrichmentInfo(BaseModel):
     status: str | None = None
@@ -63,11 +48,6 @@ class ArticleDetailResponse(ArticleResponse):
     """Single article — includes full text."""
     text: str = ""
 
-
-# ---------------------------------------------------------------------------
-# Media summary (digest)
-# ---------------------------------------------------------------------------
-
 class SummaryItem(BaseModel):
     id: str = Field(alias="_id")
     url: str
@@ -88,11 +68,6 @@ class MediaSummaryResponse(BaseModel):
     source: str
     limit: int
     items: list[SummaryItem]
-
-
-# ---------------------------------------------------------------------------
-# Insights
-# ---------------------------------------------------------------------------
 
 class TopicCount(BaseModel):
     topic: str
@@ -116,11 +91,6 @@ class InsightsResponse(BaseModel):
     top_topics: list[TopicCount]
     by_country: list[CountryStats]
     by_source: list[SourceCount]
-
-
-# ---------------------------------------------------------------------------
-# Semantic search
-# ---------------------------------------------------------------------------
 
 class SearchResult(BaseModel):
     id: str = Field(alias="_id")

@@ -41,6 +41,7 @@ class ArticleFormatter:
     """
 
     def __init__(self, raw_articles: list[Dict[str, Any]]) -> None:
+        """Initialize formatter with raw feed payloads."""
         self._raw_articles = raw_articles
 
     def run(self) -> list[Dict[str, Any]]:
@@ -68,12 +69,9 @@ class ArticleFormatter:
                 f.flush()
             f.write("\n]")
 
-    # ------------------------------------------------------------------ #
-    # Cleaning                                                             #
-    # ------------------------------------------------------------------ #
-
     @staticmethod
     def _clean_text(text: str) -> str:
+        """Normalize whitespace in one text field."""
         if not text:
             return ""
         text = NEWLINES_RE.sub(' ', text)
@@ -82,21 +80,19 @@ class ArticleFormatter:
 
     @staticmethod
     def _clean_article(article: Dict[str, Any]) -> Dict[str, Any]:
+        """Normalize one scraped article in place."""
         if article.get("text"):
             article["text"] = ArticleFormatter._clean_text(article["text"])
         return article
 
     def _clean(self, raw_articles: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
+        """Normalize all article texts across all feeds."""
         for feed in raw_articles:
             with ThreadPoolExecutor() as executor:
                 feed["articles"] = list(
                     executor.map(self._clean_article, feed["articles"])
                 )
         return raw_articles
-
-    # ------------------------------------------------------------------ #
-    # Translation                                                          #
-    # ------------------------------------------------------------------ #
 
     @staticmethod
     def _translate_article_batch(articles: list[Dict[str, Any]], lang: str) -> list[Dict[str, Any]]:
@@ -114,6 +110,7 @@ class ArticleFormatter:
 
     @staticmethod
     def _apply_article_metadata(article: Dict[str, Any], language: str, country: str) -> Dict[str, Any]:
+        """Fill missing language and country metadata on one article."""
         if language and not str(article.get("language", "")).strip():
             article["language"] = language
         if country and not str(article.get("country", "")).strip():
@@ -121,6 +118,7 @@ class ArticleFormatter:
         return article
 
     def _apply_feed_metadata(self, feed: Dict[str, Any]) -> Dict[str, Any]:
+        """Apply feed-level language and country defaults to articles."""
         meta = FEED_URL_META.get(feed.get("feed_url", ""), {})
         language = meta.get("language", "")
         country = meta.get("country", "")
@@ -134,6 +132,7 @@ class ArticleFormatter:
         return feed
 
     def _translate_feed(self, feed: Dict[str, Any]) -> Dict[str, Any]:
+        """Translate one feed when it is not already in English."""
         lang = FEED_URL_LANGUAGES.get(feed.get("feed_url", ""))
         if not lang:
             return self._apply_feed_metadata(feed)
@@ -168,6 +167,7 @@ class ArticleFormatter:
         return self._apply_feed_metadata(feed)
 
     def _translate_all(self, feeds: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
+        """Translate all cleaned feeds sequentially."""
         for feed in feeds:
             print(feed["feed_title"])
             self._translate_feed(feed)

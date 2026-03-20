@@ -17,11 +17,6 @@ from pymongo.collection import Collection
 from src.config import get_mongo_settings
 from src.db.db import get_db
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 def _col() -> Collection:
     """Return the articles collection."""
     return get_db()[get_mongo_settings().articles_collection]
@@ -42,11 +37,6 @@ def _serialize(doc: dict) -> dict:
         doc["_id"] = str(doc["_id"])
     return doc
 
-
-# ---------------------------------------------------------------------------
-# Sources
-# ---------------------------------------------------------------------------
-
 def get_sources() -> list[str]:
     """Return all distinct feed_title values."""
     return _col().distinct("feed_title")
@@ -60,11 +50,6 @@ def get_countries() -> list[str]:
 def get_topics() -> list[str]:
     """Return all distinct enrichment topics across all articles."""
     return _col().distinct("enrichment.topics")
-
-
-# ---------------------------------------------------------------------------
-# Articles — list / filter
-# ---------------------------------------------------------------------------
 
 def get_articles(
     *,
@@ -101,11 +86,6 @@ def get_articles(
     )
     return [_serialize(doc) for doc in cursor], total
 
-
-# ---------------------------------------------------------------------------
-# Articles — single
-# ---------------------------------------------------------------------------
-
 def get_article_by_id(article_id: str) -> dict | None:
     """Fetch a single article by its ObjectId string, including full text."""
     try:
@@ -115,11 +95,6 @@ def get_article_by_id(article_id: str) -> dict | None:
 
     doc = _col().find_one({"_id": oid}, {"vector": 0})
     return _serialize(doc) if doc else None
-
-
-# ---------------------------------------------------------------------------
-# Insights — aggregated stats
-# ---------------------------------------------------------------------------
 
 def get_insights(
     *,
@@ -200,11 +175,6 @@ def get_insights(
         "by_source": by_source,
     }
 
-
-# ---------------------------------------------------------------------------
-# Media summary — enriched article summaries for a given filter
-# ---------------------------------------------------------------------------
-
 def get_media_summary(
     *,
     country: str | None = None,
@@ -247,11 +217,6 @@ def get_media_summary(
         .limit(limit)
     )
     return [_serialize(doc) for doc in cursor]
-
-
-# ---------------------------------------------------------------------------
-# Semantic / vector search
-# ---------------------------------------------------------------------------
 
 def vector_search(
     query_vector: list[float],

@@ -45,6 +45,7 @@ def _is_unchanged_translation(source_text: str, translated_text: str, source_lan
 
 
 def _get_cache_connection() -> sqlite3.Connection:
+    """Return a shared SQLite connection and create cache schema if missing."""
     global _CACHE_CONN
     if _CACHE_CONN is not None:
         return _CACHE_CONN
@@ -69,11 +70,13 @@ def _get_cache_connection() -> sqlite3.Connection:
 
 
 def _cache_key(text: str, source_language: str) -> str:
+    """Build a deterministic cache key for a source text and language."""
     content = f"{source_language}\0{text}".encode("utf-8")
     return hashlib.sha256(content).hexdigest()
 
 
 def _cache_get_many(texts: list[str], source_language: str) -> dict[int, str]:
+    """Return cached translations indexed by local position in texts."""
     if not texts:
         return {}
 
@@ -101,6 +104,7 @@ def _cache_get_many(texts: list[str], source_language: str) -> dict[int, str]:
 
 
 def _cache_set_many(pairs: list[tuple[str, str]], source_language: str) -> None:
+    """Persist successful translations to the local cache."""
     if not pairs:
         return
 
@@ -137,6 +141,7 @@ def _throttle_before_request() -> None:
 
 
 def _retry_delay_from_response(response: requests.Response | None, default_backoff: float) -> float:
+    """Compute retry delay using Retry-After header when available."""
     if response is None:
         return default_backoff
 
@@ -243,7 +248,6 @@ def translate_batch(texts: list[str], source_language: str = "Czech") -> list[st
     if not texts:
         return []
 
-    # Filter out empty texts but remember their indices.
     indexed_texts = [(i, text) for i, text in enumerate(texts) if text and text.strip()]
 
     if not indexed_texts:
@@ -252,7 +256,6 @@ def translate_batch(texts: list[str], source_language: str = "Czech") -> list[st
     result = [""] * len(texts)
     indexed_payload = [text for _, text in indexed_texts]
 
-    # Load cached translations first and only call LLM for missing texts.
     cached = _cache_get_many(indexed_payload, source_language)
     pending_positions: list[int] = []
     pending_texts: list[str] = []
@@ -290,7 +293,6 @@ def translate_batch(texts: list[str], source_language: str = "Czech") -> list[st
     batch_response = simple_query(f"Texts to translate:\n\n{text_block}", system_prompt)
 
     if not batch_response:
-        # Do not destroy content on API failure; keep originals for pending items.
         for idx, original_text in zip(pending_positions, pending_texts):
             result[idx] = original_text
         return result
@@ -301,7 +303,6 @@ def translate_batch(texts: list[str], source_language: str = "Czech") -> list[st
         if isinstance(parsed, list):
             translations = [str(item).strip() for item in parsed]
     except json.JSONDecodeError:
-        # Fallback parser for occasional separator-based responses.
         translations = [part.strip() for part in batch_response.split("\n\n---\n\n")]
 
     if len(translations) != len(pending_texts):

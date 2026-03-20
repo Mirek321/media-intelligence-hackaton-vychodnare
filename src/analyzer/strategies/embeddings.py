@@ -32,17 +32,15 @@ class EmbeddingAnalyzer(BaseAnalyzer):
     """
 
     def __init__(self, settings: EmbeddingSettings | None = None) -> None:
+        """Load embedding model and runtime settings once."""
         self._settings = settings or get_embedding_settings()
         logger.info("Loading embedding model: %s", self._settings.model_name)
         self._model = SentenceTransformer(self._settings.model_name)
         logger.info("EmbeddingAnalyzer ready")
 
-    # ------------------------------------------------------------------
-    # Text prep — mirrors the logic from the original embeddings.py
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _build_text(article: ArticleInput) -> str:
+        """Build the text payload used for embedding generation."""
         parts: list[str] = []
         if article.source_name:
             parts.append(f"Source: {article.source_name}")
@@ -52,11 +50,8 @@ class EmbeddingAnalyzer(BaseAnalyzer):
             parts.append(article.body)
         return ". ".join(parts)
 
-    # ------------------------------------------------------------------
-    # Sync encode — called in executor so it doesn't block the loop
-    # ------------------------------------------------------------------
-
     def _encode(self, text: str) -> np.ndarray:
+        """Encode one text into a normalized embedding vector."""
         return self._model.encode(
             text,
             normalize_embeddings=True,
@@ -64,11 +59,8 @@ class EmbeddingAnalyzer(BaseAnalyzer):
             show_progress_bar=False,
         )
 
-    # ------------------------------------------------------------------
-    # BaseAnalyzer interface
-    # ------------------------------------------------------------------
-
     async def analyze(self, article: ArticleInput) -> dict:
+        """Return article embedding payload for pipeline enrichment."""
         try:
             text = self._build_text(article)
             loop = asyncio.get_event_loop()

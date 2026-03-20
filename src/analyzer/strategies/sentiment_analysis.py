@@ -37,11 +37,6 @@ from src.analyzer.base import ArticleInput, BaseAnalyzer
 
 logger = logging.getLogger(__name__)
 
-
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
 MODEL_NAME = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 
 # Model's native label order. Do not change. It matches model config.
@@ -64,11 +59,6 @@ MAX_TOKENS = 512
 # Prevents noisy confident-but-wrong predictions on dry factual text
 MIN_CONFIDENCE = 0.50
 
-
-# ---------------------------------------------------------------------------
-# Text preparation
-# ---------------------------------------------------------------------------
-
 def _build_input_text(article: ArticleInput) -> str:
     """
     Title carries the strongest sentiment signal in news articles.
@@ -82,11 +72,6 @@ def _build_input_text(article: ArticleInput) -> str:
     title = article.title.strip()
     body = article.body.strip()
     return f"{title}. {title}. {body}"
-
-
-# ---------------------------------------------------------------------------
-# Analyzer
-# ---------------------------------------------------------------------------
 
 class SentimentAnalyzer(BaseAnalyzer):
     """
@@ -107,15 +92,12 @@ class SentimentAnalyzer(BaseAnalyzer):
     MODEL_NAME: ClassVar[str] = MODEL_NAME
 
     def __init__(self) -> None:
+        """Load tokenizer and model for inference-only sentiment classification."""
         logger.info("Loading sentiment model: %s", self.MODEL_NAME)
         self._tokenizer = AutoTokenizer.from_pretrained(self.MODEL_NAME)
         self._model = AutoModelForSequenceClassification.from_pretrained(self.MODEL_NAME)
         self._model.eval()  # disable dropout; we run inference only
         logger.info("Sentiment model ready")
-
-    # ------------------------------------------------------------------
-    # Inference
-    # ------------------------------------------------------------------
 
     def _predict(self, text: str) -> tuple[str, float, dict[str, float]]:
         """
@@ -160,10 +142,6 @@ class SentimentAnalyzer(BaseAnalyzer):
         signed_score = round(SCORE_SIGN[top_label] * top_prob, 4)
 
         return top_label, signed_score, raw_probs
-
-    # ------------------------------------------------------------------
-    # BaseAnalyzer interface
-    # ------------------------------------------------------------------
 
     async def analyze(self, article: ArticleInput) -> dict:
         """

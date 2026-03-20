@@ -52,6 +52,7 @@ class NewsFeedScraper(BaseScraper):
 		timing_hook: Callable[[Dict[str, Any]], Any] | None = None,
 		timing_print_at_exit: bool = True,
 	) -> None:
+		"""Configure feed and article scraping behavior for one scraper instance."""
 		self._urls = urls
 		self._max_workers = max_workers
 		self._scraper_kwargs: Dict[str, Any] = {
@@ -77,14 +78,11 @@ class NewsFeedScraper(BaseScraper):
 		self._active_timing_hook: Callable[[Dict[str, Any]], Any] | None = None
 
 	def __del__(self) -> None:
+		"""Close the shared HTTP client during object cleanup."""
 		try:
 			self._http_client.close()
 		except Exception:
 			pass
-
-	# ------------------------------------------------------------------ #
-	# Public entry point                                                   #
-	# ------------------------------------------------------------------ #
 
 	def run(self, on_result=None) -> list[Dict[str, Any]]:
 		"""Scrape all configured feeds and return aggregated results."""
@@ -95,11 +93,8 @@ class NewsFeedScraper(BaseScraper):
 			**self._scraper_kwargs,
 		)
 
-	# ------------------------------------------------------------------ #
-	# BaseScraper hooks                                                    #
-	# ------------------------------------------------------------------ #
-
 	def before_run(self, urls: list[str], **kwargs: Any) -> None:
+		"""Initialize run-level timing state before feed scraping starts."""
 		self._t0_run = time.perf_counter()
 		self._collected_timing = []
 
@@ -108,16 +103,17 @@ class NewsFeedScraper(BaseScraper):
 
 		if timing_requested:
 			def _collect_timing(metric: Dict[str, Any]) -> None:
+				"""Store timing metric and forward it to an optional external hook."""
 				self._collected_timing.append(metric)
 				if callable(provided_timing_hook):
 					provided_timing_hook(metric)
 
-			# Store on self so scrape_url can read it without kwargs mutation.
 			self._active_timing_hook = _collect_timing
 		else:
 			self._active_timing_hook = provided_timing_hook if callable(provided_timing_hook) else None
 
 	def after_run(self, results: List[Dict[str, Any]], **kwargs: Any) -> None:
+		"""Emit collected timing and pipeline summary metrics after scraping."""
 		total_elapsed = time.perf_counter() - self._t0_run
 		timing_requested = bool(kwargs.get("timing", True))
 		timing_print_at_exit = bool(kwargs.get("timing_print_at_exit", True))
@@ -157,6 +153,7 @@ class NewsFeedScraper(BaseScraper):
 
 		if timing_print_at_exit:
 			def _emit_logs_at_exit(lines: list[str]) -> None:
+				"""Print delayed run logs when the process exits."""
 				print("")
 				for line in lines:
 					print(line)
@@ -166,16 +163,10 @@ class NewsFeedScraper(BaseScraper):
 			for line in log_lines:
 				print(line)
 
-	# ------------------------------------------------------------------ #
-	# Core scraping                                                        #
-	# ------------------------------------------------------------------ #
-
 	def scrape_url(self, url: str, **kwargs: Any) -> Dict[str, Any] | None:
 		"""Scrape one feed URL and return extracted article payloads."""
 		t0_total = time.perf_counter()
 
-		# Use the timing hook stored by before_run rather than kwargs,
-		# since before_run cannot mutate the caller's kwargs dict.
 		timing_hook = self._active_timing_hook
 		timing_enabled = False  # per-feed console print suppressed; hook collects instead
 

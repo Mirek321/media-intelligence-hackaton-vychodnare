@@ -31,11 +31,6 @@ from src.config import TopicClassifierSettings, get_topic_classifier_settings
 
 logger = logging.getLogger(__name__)
 
-
-# ---------------------------------------------------------------------------
-# Taxonomy
-# ---------------------------------------------------------------------------
-
 @dataclass(frozen=True)
 class TopicDefinition:
     label: str
@@ -147,11 +142,6 @@ TOPICS: list[TopicDefinition] = [
 TOPIC_LABELS: list[str] = [t.label for t in TOPICS]
 TOPIC_DESCRIPTORS: list[str] = [t.descriptor for t in TOPICS]
 
-
-# ---------------------------------------------------------------------------
-# Article text prep
-# ---------------------------------------------------------------------------
-
 def _build_input_text(article: ArticleInput, body_char_limit: int = 512) -> str:
     """
     Concatenate title + truncated body.
@@ -160,11 +150,6 @@ def _build_input_text(article: ArticleInput, body_char_limit: int = 512) -> str:
     title = article.title.strip()
     body_snippet = article.body.strip()[:body_char_limit]
     return f"{title}. {title}. {body_snippet}"
-
-
-# ---------------------------------------------------------------------------
-# Classifier
-# ---------------------------------------------------------------------------
 
 class TopicClassifierAnalyzer(BaseAnalyzer):
     """
@@ -189,6 +174,7 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
     MODEL_NAME: ClassVar[str] = "all-MiniLM-L6-v2"
 
     def __init__(self, settings: TopicClassifierSettings | None = None) -> None:
+        """Load classifier model and precompute topic descriptor embeddings."""
         self._settings = settings or get_topic_classifier_settings()
         logger.info("Loading SentenceTransformer model: %s", self._settings.model_name)
         self._model = SentenceTransformer(self._settings.model_name)
@@ -199,11 +185,8 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
             TOPIC_LABELS,
         )
 
-    # ------------------------------------------------------------------
-    # Startup: embed topic descriptors once
-    # ------------------------------------------------------------------
-
     def _embed_topics(self) -> np.ndarray:
+        """Encode all topic descriptors once at startup."""
         embeddings: np.ndarray = self._model.encode(
             TOPIC_DESCRIPTORS,
             normalize_embeddings=True,
@@ -213,11 +196,8 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
         )
         return embeddings  # shape: (14, 384)
 
-    # ------------------------------------------------------------------
-    # Per-article inference
-    # ------------------------------------------------------------------
-
     def _embed_article(self, article: ArticleInput) -> np.ndarray:
+        """Encode one article into a normalized embedding vector."""
         text = _build_input_text(article, body_char_limit=self._settings.body_char_limit)
         embedding: np.ndarray = self._model.encode(
             text,

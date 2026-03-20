@@ -46,9 +46,11 @@ class AnalysisPipeline:
     """
 
     def __init__(self, strategies: list[BaseAnalyzer]) -> None:
+        """Store ordered analyzer strategies for reuse across articles."""
         self.strategies = strategies
 
     async def run(self, article: ArticleInput) -> dict:
+        """Run all strategies and merge partial outputs into one dict."""
         result: dict = {}
         for strategy in self.strategies:
             name = strategy.__class__.__name__

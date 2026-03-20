@@ -114,6 +114,7 @@ class SummarizerAnalyzer(BaseAnalyzer):
     """
 
     def __init__(self, settings: SummarizerSettings | None = None) -> None:
+        """Load summarizer settings used for downstream LLM calls."""
         self._settings = settings or get_summarizer_settings()
         logger.info(
             "SummarizerAnalyzer ready (max_tokens=%d, style=%s)",

@@ -7,6 +7,7 @@ _client = None
 
 
 def get_db():
+    """Return a cached MongoDB database handle after connectivity check."""
     global _client
     if _client is None:
         s = get_mongo_settings()
@@ -25,6 +26,7 @@ def get_db():
 
 
 def create_article_collection(db):
+    """Create or update the article collection validator."""
     s = get_mongo_settings()
     try:
         db.create_collection(s.articles_collection)

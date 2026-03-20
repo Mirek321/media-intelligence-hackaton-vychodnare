@@ -19,11 +19,13 @@ class AppSettings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
+        """Return True when running in production mode."""
         return self.env.lower() == "production"
 
 
 @functools.lru_cache()
 def get_app_settings() -> AppSettings:
+    """Return cached application settings."""
     return AppSettings()
 
 def get_settings() -> AppSettings:
@@ -50,6 +52,7 @@ class MongoSettings(BaseSettings):
 
 @functools.lru_cache()
 def get_mongo_settings() -> MongoSettings:
+    """Return cached MongoDB settings."""
     return MongoSettings()
 
 
@@ -75,6 +78,7 @@ class LLMSettings(BaseSettings):
 
 @functools.lru_cache()
 def get_llm_settings() -> LLMSettings:
+    """Return cached LLM client settings."""
     return LLMSettings()
 
 
@@ -97,6 +101,7 @@ class TopicClassifierSettings(BaseSettings):
 
 @functools.lru_cache()
 def get_topic_classifier_settings() -> TopicClassifierSettings:
+    """Return cached topic classifier settings."""
     return TopicClassifierSettings()
 
 
@@ -115,6 +120,7 @@ class SummarizerSettings(BaseSettings):
 
 @functools.lru_cache()
 def get_summarizer_settings() -> SummarizerSettings:
+    """Return cached summarizer settings."""
     return SummarizerSettings()
 
 
@@ -134,4 +140,5 @@ class EmbeddingSettings(BaseSettings):
 
 @functools.lru_cache()
 def get_embedding_settings() -> EmbeddingSettings:
+    """Return cached embedding settings."""
     return EmbeddingSettings()

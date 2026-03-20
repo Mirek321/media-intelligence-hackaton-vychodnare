@@ -24,21 +24,15 @@ from src.db import repository
 
 router = APIRouter()
 
-# One shared embedding model instance (same model used during ingestion).
-# Loaded once at import time so the first request isn't slow.
 _embed_model: SentenceTransformer | None = None
 
 
 def _get_embed_model() -> SentenceTransformer:
+    """Return a lazily initialized shared embedding model instance."""
     global _embed_model
     if _embed_model is None:
         _embed_model = SentenceTransformer(get_embedding_settings().model_name)
     return _embed_model
-
-
-# ---------------------------------------------------------------------------
-# Sources / meta
-# ---------------------------------------------------------------------------
 
 @router.get("/v1/sources", response_model=SourcesResponse, tags=["Meta"])
 def get_sources():
@@ -48,11 +42,6 @@ def get_sources():
         countries=repository.get_countries(),
         topics=repository.get_topics(),
     )
-
-
-# ---------------------------------------------------------------------------
-# Articles
-# ---------------------------------------------------------------------------
 
 @router.get("/v1/articles", response_model=ArticlesResponse, tags=["Articles"])
 def list_articles(
@@ -91,11 +80,6 @@ def get_article(article_id: str):
         raise HTTPException(status_code=404, detail="Article not found.")
     return ArticleDetailResponse.model_validate(doc)
 
-
-# ---------------------------------------------------------------------------
-# Media summary (digest)
-# ---------------------------------------------------------------------------
-
 @router.get("/v1/media/summary", response_model=MediaSummaryResponse, tags=["Media"])
 def get_media_summary(
     topic: str = Query(default="all", description="Topic slug or 'all'."),
@@ -121,11 +105,6 @@ def get_media_summary(
         items=[SummaryItem.model_validate(i) for i in items],
     )
 
-
-# ---------------------------------------------------------------------------
-# Insights
-# ---------------------------------------------------------------------------
-
 @router.get("/v1/insights", response_model=InsightsResponse, tags=["Insights"])
 def get_insights(
     country: str = Query(default="all", description="Country code or 'all'."),
@@ -138,11 +117,6 @@ def get_insights(
     """
     data = repository.get_insights(country=country, topic=topic, source=source)
     return InsightsResponse(**data)
-
-
-# ---------------------------------------------------------------------------
-# Semantic search
-# ---------------------------------------------------------------------------
 
 @router.post("/v1/search", response_model=SearchResponse, tags=["Search"])
 def semantic_search(body: SearchRequest):
