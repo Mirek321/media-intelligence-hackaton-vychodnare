@@ -1,16 +1,20 @@
 from src.analyzer.base import ArticleInput, BaseAnalyzer
-from src.analyzer.pipeline import AnalysisPipeline
+from src.analyzer.pipeline import AnalysisPipeline, create_pipeline, enrich_articles
 from src.analyzer.strategies import (
-	SentimentAnalyzer,
-	SummarizerAnalyzer,
-	TopicClassifierAnalyzer,
+    EmbeddingAnalyzer,
+    SentimentAnalyzer,
+    SummarizerAnalyzer,
+    TopicClassifierAnalyzer,
 )
 
 __all__ = [
-	"ArticleInput",
-	"BaseAnalyzer",
-	"AnalysisPipeline",
-	"SentimentAnalyzer",
-	"SummarizerAnalyzer",
-	"TopicClassifierAnalyzer",
+    "ArticleInput",
+    "BaseAnalyzer",
+    "AnalysisPipeline",
+    "create_pipeline",
+    "enrich_articles",
+    "EmbeddingAnalyzer",
+    "SentimentAnalyzer",
+    "SummarizerAnalyzer",
+    "TopicClassifierAnalyzer",
 ]
