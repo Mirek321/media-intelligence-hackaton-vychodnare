@@ -95,7 +95,7 @@ def get_articles(
     total = col.count_documents(query)
     cursor = (
         col.find(query, _article_projection())
-        .sort("published_date", DESCENDING)
+        .sort([("published_date", DESCENDING), ("_id", DESCENDING)])
         .skip(skip)
         .limit(limit)
     )
@@ -236,8 +236,8 @@ def get_media_summary(
         "enrichment.summary": 1,
         "enrichment.topics": 1,
         "enrichment.sentiment": 1,
-        "vector": 0,
-        "text": 0,
+        # vector and text are simply omitted — not excluded — to avoid
+        # the MongoDB "mixed inclusion/exclusion" error (code 31254)
     }
 
     cursor = (
@@ -268,15 +268,7 @@ def vector_search(
       - path: vector, numDimensions: 384, similarity: cosine
       - filter paths: country, enrichment.topics, enrichment.status
     """
-    pre_filter: dict[str, Any] = {
-        "enrichment.status": {"$eq": "done"},
-    }
-    if country and country.lower() != "all":
-        pre_filter["country"] = {"$eq": country.upper()}
-    if topic and topic.lower() != "all":
-        pre_filter["enrichment.topics"] = {"$eq": topic.lower()}
-
-    pipeline = [
+    pipeline: list[dict[str, Any]] = [
         {
             "$vectorSearch": {
                 "index": "vector_index",
@@ -284,26 +276,38 @@ def vector_search(
                 "queryVector": query_vector,
                 "numCandidates": limit * 10,
                 "limit": limit,
-                "filter": pre_filter,
-            }
-        },
-        {
-            "$project": {
-                "title": 1,
-                "url": 1,
-                "author": 1,
-                "published_date": 1,
-                "feed_title": 1,
-                "country": 1,
-                "language": 1,
-                "enrichment.summary": 1,
-                "enrichment.topics": 1,
-                "enrichment.sentiment": 1,
-                "score": {"$meta": "vectorSearchScore"},
-                "vector": 0,
-                "text": 0,
+                # filter key omitted — pre-filtering requires each path to be
+                # declared in the Atlas index definition (type: "filter").
+                # We use a $match stage below instead.
             }
         },
     ]
+
+    # Post-search filtering — runs after vector scoring.
+    post_match: dict[str, Any] = {}
+    if country and country.lower() != "all":
+        post_match["country"] = country.upper()
+    if topic and topic.lower() != "all":
+        post_match["enrichment.topics"] = topic.lower()
+    if post_match:
+        pipeline.append({"$match": post_match})
+
+    pipeline.append({
+        "$project": {
+            "title": 1,
+            "url": 1,
+            "author": 1,
+            "published_date": 1,
+            "feed_title": 1,
+            "country": 1,
+            "language": 1,
+            "enrichment.summary": 1,
+            "enrichment.topics": 1,
+            "enrichment.sentiment": 1,
+            "score": {"$meta": "vectorSearchScore"},
+            # vector and text omitted (not excluded) — mixed inclusion/exclusion
+            # in $project raises MongoDB error code 31254
+        }
+    })
 
     return [_serialize(doc) for doc in _col().aggregate(pipeline)]
