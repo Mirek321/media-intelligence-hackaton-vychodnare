@@ -35,15 +35,11 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Taxonomy
 # ---------------------------------------------------------------------------
-# Each topic has a short label plus a richer descriptor sentence.
-# The descriptor is what actually gets embedded — it gives the model more
-# semantic surface area than a single word like "Politics".
-# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class TopicDefinition:
-    label: str          # the clean string stored in MongoDB / returned by API
-    descriptor: str     # embedded at startup; never exposed externally
+    label: str
+    descriptor: str
 
 
 TOPICS: list[TopicDefinition] = [
@@ -62,11 +58,11 @@ TOPICS: list[TopicDefinition] = [
     TopicDefinition("Sports",
         "sports, football, tennis, olympics, championship, athlete, tournament, match, league, race"),
     TopicDefinition("Culture",
-        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, media"),
+        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, celebrity, streaming"),
     TopicDefinition("Military & Defense",
         "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile"),
     TopicDefinition("Crime & Justice",
-        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, corruption"),
+        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, corruption, complaint, lawsuit"),
     TopicDefinition("Business",
         "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, investment, IPO"),
     TopicDefinition("International Relations",
@@ -88,14 +84,10 @@ TOPIC_DESCRIPTORS: list[str] = [t.descriptor for t in TOPICS]
 def _build_input_text(article: ArticleInput, body_char_limit: int = 512) -> str:
     """
     Concatenate title + truncated body.
-
-    Title is weighted more heavily by repeating it — the embedding model
-    doesn't have an explicit attention bias mechanism, so duplication is the
-    simplest way to boost title signal without fine-tuning.
+    Title is repeated twice to give it ~2x weight in the embedding.
     """
     title = article.title.strip()
     body_snippet = article.body.strip()[:body_char_limit]
-    # title repeated twice → ~2x weight in the embedding
     return f"{title}. {title}. {body_snippet}"
 
 
@@ -110,14 +102,17 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
     Loaded once as a singleton — SentenceTransformer and topic embeddings
     are expensive to initialise and must not be recreated per article.
 
-    Usage:
-        classifier = TopicClassifierAnalyzer()   # call once at app startup
-        result = await classifier.analyze(article)
+    Classification tiers:
+        1. Primary threshold (default 0.25): confident multi-label selection.
+        2. Fallback threshold (default 0.15): if nothing clears primary,
+           always assign the single best-matching topic. Prevents articles
+           from being left with an empty topics array — an empty array is
+           worse than a slightly uncertain label for filtering and insights.
 
     Returns dict keys:
-        topics          list[str]   e.g. ["Politics", "International Relations"]
-        topic_scores    dict        e.g. {"Politics": 0.61, "Economy": 0.31, ...}
-        primary_topic   str         highest-scoring label (convenience field)
+        topics          list[str]   e.g. ["Crime & Justice", "Culture"]
+        topic_scores    dict        e.g. {"Politics": 0.18, "Crime & Justice": 0.31, ...}
+        primary_topic   str         highest-scoring label
     """
 
     MODEL_NAME: ClassVar[str] = "all-MiniLM-L6-v2"
@@ -138,16 +133,10 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
     # ------------------------------------------------------------------
 
     def _embed_topics(self) -> np.ndarray:
-        """
-        Returns a (num_topics, embedding_dim) numpy array.
-        Each row is the L2-normalised embedding of one topic descriptor.
-        Normalisation is critical — cosine_similarity on unit vectors is
-        just a dot product, which is fast and numerically stable.
-        """
         embeddings: np.ndarray = self._model.encode(
             TOPIC_DESCRIPTORS,
-            normalize_embeddings=True,   # L2-normalise in-place
-            convert_to_numpy=True,       # explicit — avoids Tensor return path
+            normalize_embeddings=True,
+            convert_to_numpy=True,
             show_progress_bar=False,
             batch_size=len(TOPIC_DESCRIPTORS),
         )
@@ -162,67 +151,79 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
         embedding: np.ndarray = self._model.encode(
             text,
             normalize_embeddings=True,
-            convert_to_numpy=True,       # explicit — avoids Tensor return path
+            convert_to_numpy=True,
             show_progress_bar=False,
         )
         return embedding  # shape: (384,)
 
     def _classify(self, article_embedding: np.ndarray) -> tuple[list[str], dict[str, float]]:
         """
-        Core classification logic.
+        Two-tier classification:
 
-        Returns:
-            assigned_labels  — ordered by score descending
-            all_scores       — score for every topic (for API transparency)
+        Tier 1 — primary_threshold (0.25):
+            Standard multi-label path. Assigns all labels within drop_margin
+            of the top score, up to max_labels.
+
+        Tier 2 — fallback_threshold (0.15):
+            If nothing clears primary_threshold, assign only the single
+            best-matching topic — as long as it clears the fallback floor.
+            This prevents celebrity/niche articles from getting topics=[].
+
+        Below fallback_threshold: genuinely ambiguous (boilerplate, ads,
+        non-article pages). Returns [] intentionally.
         """
-        # cosine_similarity expects 2D arrays
         scores: np.ndarray = cosine_similarity(
             article_embedding.reshape(1, -1),
             self._topic_embeddings,
-        )[0]  # shape: (num_topics,)
+        )[0]
 
-        # Build full score dict (rounded for readability)
         all_scores: dict[str, float] = {
             label: round(float(score), 4)
             for label, score in zip(TOPIC_LABELS, scores)
         }
 
-        top_score = float(scores.max())
+        top_idx: int = int(scores.argmax())
+        top_score: float = float(scores[top_idx])
+        top_label: str = TOPIC_LABELS[top_idx]
 
-        if top_score < self._settings.primary_threshold:
-            # No topic confident enough - return empty rather than noise
-            logger.debug(
-                "No topic above primary threshold (%.3f < %.3f)",
-                top_score,
-                self._settings.primary_threshold,
+        # --- Tier 1: confident multi-label path ---
+        if top_score >= self._settings.primary_threshold:
+            effective_floor = max(
+                self._settings.secondary_threshold,
+                top_score - self._settings.drop_margin,
             )
-            return [], all_scores
-
-        # Multi-label selection:
-        #   - score >= secondary threshold
-        #   - score >= top_score - drop_margin   (stays close to the best)
-        effective_floor = max(
-            self._settings.secondary_threshold,
-            top_score - self._settings.drop_margin,
-        )
-
-        ranked = sorted(
-            zip(TOPIC_LABELS, scores),
-            key=lambda x: x[1],
-            reverse=True,
-        )
-
-        assigned_labels: list[str] = []
-        for label, score in ranked:
-            if len(assigned_labels) >= self._settings.max_labels:
-                break
-            if score >= effective_floor:
-                # Primary label must exceed the primary threshold.
-                if not assigned_labels and score < self._settings.primary_threshold:
+            ranked = sorted(
+                zip(TOPIC_LABELS, scores),
+                key=lambda x: x[1],
+                reverse=True,
+            )
+            assigned_labels: list[str] = []
+            for label, score in ranked:
+                if len(assigned_labels) >= self._settings.max_labels:
                     break
-                assigned_labels.append(label)
+                if score >= effective_floor:
+                    assigned_labels.append(label)
 
-        return assigned_labels, all_scores
+            logger.debug(
+                "Tier-1 classification: top=%s (%.3f), assigned=%s",
+                top_label, top_score, assigned_labels,
+            )
+            return assigned_labels, all_scores
+
+        # --- Tier 2: fallback — best single topic ---
+        if top_score >= self._settings.fallback_threshold:
+            logger.debug(
+                "Tier-2 fallback: top=%s (%.3f < primary=%.3f), assigning single best",
+                top_label, top_score, self._settings.primary_threshold,
+            )
+            return [top_label], all_scores
+
+        # --- Below all thresholds: genuinely unclassifiable ---
+        logger.debug(
+            "No topic assigned: top score %.3f below fallback threshold %.3f",
+            top_score, self._settings.fallback_threshold,
+        )
+        return [], all_scores
 
     async def analyze(self, article: ArticleInput) -> dict:
         """
