@@ -21,3 +21,6 @@ def get_db():
         except ConnectionFailure as e:
             raise RuntimeError(f"Could not connect to MongoDB: {e}")
     return _client[os.environ["MONGO_DB"]]
+
+if __name__ == "__main__":
+    get_db()

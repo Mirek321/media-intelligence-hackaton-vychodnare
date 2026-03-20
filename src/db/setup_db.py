@@ -16,15 +16,17 @@ def create_collection():
     db.create_collection("articles", validator={
         "$jsonSchema": {
             "bsonType": "object",
-            "required": ["url_hash", "url", "title", "ingested_at", "source"],
+            "required": ["url", "title", "text", "author", "published_date", "feed_title"],
             "properties": {
                 "url":         {"bsonType": "string"},
                 "title":       {"bsonType": "string"},
-                "body":        {"bsonType": "string"},
-
+                "text":        {"bsonType": "string"},
                 "source_lang": {"bsonType": "string"},
                 "country":     {"bsonType": "string"},
-                "published_at":{"bsonType": "date"},
+
+                "feed_title":  {"bsonType": "string"},
+                "vector":      {"bsonType": "array"},
+                "published_date":{"bsonType": "date"},
 
 
                 "enrichment": {
@@ -35,13 +37,6 @@ def create_collection():
                         "sentiment": {"bsonType": "double", "minimum": 0, "maximum": 1},
                         "summary_en":{"bsonType": "string"},
                     }
-                },
-                "embedding": {
-                    "bsonType": "object",
-                    "properties": {
-                        "status": {"bsonType": "string", "enum": ["pending", "done"]},
-                        "vector": {"bsonType": "array"}
-                    }
                 }
             }
         }
@@ -49,30 +44,7 @@ def create_collection():
 
 
 def create_indexes():
-    articles = db["articles"]
-
-    # Dedup — most important index
-    articles.create_index("url_hash", unique=True)
-
-    # Primary filters your teammates will query on
-    articles.create_index("enrichment.topic")
-    articles.create_index("enrichment.status")
-
-    # Time-based sorting
-    articles.create_index([("published_at", DESCENDING)])
-
-    # Compound — country + topic together (your two primary filters)
-    articles.create_index([
-        ("source.country", ASCENDING),
-        ("enrichment.topic", ASCENDING),
-        ("published_at", DESCENDING)
-    ])
-
-
-    # Full text search on title + body
-    articles.create_index([("title", TEXT), ("body", TEXT)])
-
-    print("✅ Indexes created")
+    pass
 
 
 def reset_db():
