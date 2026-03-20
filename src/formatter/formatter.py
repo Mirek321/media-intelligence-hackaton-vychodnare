@@ -14,6 +14,7 @@ NEWLINES_RE = re.compile(r'[\n\r\t]+')
 SPACES_RE = re.compile(r'\s+')
 
 TRANSLATION_WORKERS = max(1, int(os.getenv("TRANSLATION_WORKERS", "2")))
+TRANSLATION_BATCH_SIZE = max(1, int(os.getenv("TRANSLATION_BATCH_SIZE", "4")))
 
 FEED_URL_LANGUAGES: dict[str, str] = {}
 for item in ALL_LINKS:
@@ -91,13 +92,18 @@ class ArticleFormatter:
     # ------------------------------------------------------------------ #
 
     @staticmethod
-    def _translate_article(article: Dict[str, Any], lang: str) -> Dict[str, Any]:
-        """Translate title and text in one batch API call."""
-        texts = [article.get("title", ""), article.get("text", "")]
-        translated = translate_batch(texts, lang)
-        article["title"] = translated[0]
-        article["text"] = translated[1]
-        return article
+    def _translate_article_batch(articles: list[Dict[str, Any]], lang: str) -> list[Dict[str, Any]]:
+        """Translate a batch of articles in one API call to reduce request count."""
+        flat_texts: list[str] = []
+        for article in articles:
+            flat_texts.append(article.get("title", ""))
+            flat_texts.append(article.get("text", ""))
+
+        translated = translate_batch(flat_texts, lang)
+        for i, article in enumerate(articles):
+            article["title"] = translated[i * 2]
+            article["text"] = translated[i * 2 + 1]
+        return articles
 
     def _translate_feed(self, feed: Dict[str, Any]) -> Dict[str, Any]:
         lang = FEED_URL_LANGUAGES.get(feed.get("feed_url", ""))
@@ -110,15 +116,23 @@ class ArticleFormatter:
         translated: list[Dict[str, Any] | None] = [None] * len(articles)
         print(f"[translate] {feed.get('feed_title') or feed.get('feed_url')} ({len(articles)} articles, lang={lang})")
 
-        with ThreadPoolExecutor(max_workers=min(TRANSLATION_WORKERS, max(1, len(articles)))) as executor:
+        batches: list[tuple[int, list[Dict[str, Any]]]] = []
+        for start in range(0, len(articles), TRANSLATION_BATCH_SIZE):
+            end = min(start + TRANSLATION_BATCH_SIZE, len(articles))
+            batches.append((start, articles[start:end]))
+
+        with ThreadPoolExecutor(max_workers=min(TRANSLATION_WORKERS, max(1, len(batches)))) as executor:
             future_to_index = {
-                executor.submit(self._translate_article, article, lang): i
-                for i, article in enumerate(articles)
+                executor.submit(self._translate_article_batch, batch_articles, lang): start
+                for start, batch_articles in batches
             }
             completed = 0
             for future in as_completed(future_to_index):
-                translated[future_to_index[future]] = future.result()
-                completed += 1
+                start = future_to_index[future]
+                translated_batch = future.result()
+                for offset, article in enumerate(translated_batch):
+                    translated[start + offset] = article
+                    completed += 1
                 if completed % 5 == 0 or completed == len(articles):
                     print(f"[translate] progress {completed}/{len(articles)} for {feed.get('feed_title') or feed.get('feed_url')}")
 

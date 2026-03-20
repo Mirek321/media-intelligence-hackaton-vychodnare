@@ -32,6 +32,7 @@ MAX_TOKENS = max(256, int(os.getenv("TRANSLATOR_MAX_TOKENS", "6000")))
 _REQUEST_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
 _RATE_LIMIT_LOCK = threading.Lock()
 _NEXT_ALLOWED_TS = 0.0
+_GLOBAL_COOLDOWN_UNTIL = 0.0
 _CACHE_LOCK = threading.Lock()
 _CACHE_CONN: sqlite3.Connection | None = None
 
@@ -106,10 +107,11 @@ def _cache_set_many(pairs: list[tuple[str, str]], source_language: str) -> None:
 def _throttle_before_request() -> None:
     """Throttle outgoing requests to fit free-tier rate limits."""
     global _NEXT_ALLOWED_TS
+    global _GLOBAL_COOLDOWN_UNTIL
 
     with _RATE_LIMIT_LOCK:
         now = time.monotonic()
-        wait_seconds = max(0.0, _NEXT_ALLOWED_TS - now)
+        wait_seconds = max(0.0, max(_NEXT_ALLOWED_TS, _GLOBAL_COOLDOWN_UNTIL) - now)
         jitter = random.uniform(0.0, REQUEST_JITTER_SECONDS)
         _NEXT_ALLOWED_TS = max(_NEXT_ALLOWED_TS, now) + MIN_REQUEST_INTERVAL_SECONDS + jitter
 
@@ -134,6 +136,13 @@ def _retry_delay_from_response(response: requests.Response | None, default_backo
         return max(default_backoff, delay)
     except Exception:
         return default_backoff
+
+
+def _set_global_cooldown(delay_seconds: float) -> None:
+    """Pause all outgoing requests for a shared cooldown interval."""
+    global _GLOBAL_COOLDOWN_UNTIL
+    with _RATE_LIMIT_LOCK:
+        _GLOBAL_COOLDOWN_UNTIL = max(_GLOBAL_COOLDOWN_UNTIL, time.monotonic() + max(0.0, delay_seconds))
 
 
 def simple_query(prompt: str, system_prompt: str) -> str:
@@ -182,6 +191,7 @@ def simple_query(prompt: str, system_prompt: str) -> str:
                     print(f"API Error after {MAX_RETRIES} retries (rate limited): {e}", file=sys.stderr)
                     return ""
                 delay = _retry_delay_from_response(e.response, backoff)
+                _set_global_cooldown(delay)
                 print(f"[translator] Rate limited (429), retrying in {delay:.1f}s...", file=sys.stderr)
                 time.sleep(delay)
                 backoff *= BACKOFF_MULTIPLIER

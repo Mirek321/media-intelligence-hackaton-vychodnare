@@ -10,7 +10,7 @@ article_validator={
             "published_date":{"bsonType": "string"},
             "feed_title":   {"bsonType": "string"},
 
-            "source_lang":  {"bsonType": "string"},
+            "language":  {"bsonType": "string"},
             "country":      {"bsonType": "string"},
             
             
