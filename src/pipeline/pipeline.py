@@ -103,7 +103,7 @@ def run_scraping_pipeline(
 
 	return results
 
-def run_formatter_pipeline():
+def run_formatter_pipeline() -> list[Dict[str, Any]]:
     """Run formatter and translation of the text"""
     raw_articles = run_scraping_pipeline(urls=ALL_LINKS)
 
@@ -111,7 +111,7 @@ def run_formatter_pipeline():
 
     for feed in formatted_articles:
         print(feed["feed_title"])
-        elif feed["feed_title"] == "DER SPIEGEL - Schlagzeilen":
+        if feed["feed_title"] == "DER SPIEGEL - Schlagzeilen":
             for article in feed["articles"]:
                 article["title"] = translate_to_english(article["title"], "German")
                 article["text"] = translate_to_english(article["text"], "German")
@@ -122,5 +122,4 @@ def run_formatter_pipeline():
 
     with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
         json.dump(formatted_articles, f, ensure_ascii=False, indent=2)
-            
-
+    return formatted_articles
