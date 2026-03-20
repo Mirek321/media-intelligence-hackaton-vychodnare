@@ -46,73 +46,102 @@ TOPICS: list[TopicDefinition] = [
     TopicDefinition("Politics",
         "government, elections, parliament, political parties, democracy, legislation, ministers, "
         "senate, congress, voting, ballot, prime minister, president, coalition, opposition, "
-        "policy, lawmaking, referendum, campaign, candidate, politician, vote, ballot box"),
+        "policy, lawmaking, referendum, campaign, candidate, politician, vote, ballot box, "
+        "lawmaker, deputy, cabinet, administration, executive, legislative, electoral, partisan"),
     
     TopicDefinition("Economy",
         "economy, GDP, inflation, unemployment, trade, markets, fiscal policy, recession, growth, "
         "budget, interest rates, central bank, currency, exchange rate, taxation, revenue, deficit, "
-        "surplus, economic indicators, consumer spending, retail, manufacturing, production"),
+        "surplus, economic indicators, consumer spending, retail, manufacturing, production, "
+        "wages, employment, labor market, economic data, financial reports, monetary policy"),
     
     TopicDefinition("Technology",
         "technology, artificial intelligence, AI, software, hardware, startups, cybersecurity, "
         "robotics, internet, chips, digital, innovation, tech company, app, platform, data, "
         "machine learning, cloud, computing, smartphone, gadget, semiconductor, processor, "
-        "automation, algorithm, programming, developer, code, SaaS, blockchain, crypto"),
+        "automation, algorithm, programming, developer, code, SaaS, blockchain, crypto, "
+        "Google, Microsoft, Apple, OpenAI, Tesla, Meta, Amazon, NVIDIA, Intel, Samsung, "
+        "iPhone, Android, Windows, ChatGPT, software update, app launch, data breach, "
+        "tech industry, Silicon Valley, digital transformation, IT, telecommunications"),
     
     TopicDefinition("Health",
         "health, medicine, disease, pandemic, hospital, pharmaceutical, mental health, vaccine, "
         "treatment, doctors, patients, healthcare, clinic, surgery, therapy, diagnosis, symptoms, "
-        "illness, medical research, drug, medication, wellness, nutrition, fitness, epidemic"),
+        "illness, medical research, drug, medication, wellness, nutrition, fitness, epidemic, "
+        "public health, healthcare system, medical device, clinical trial, patient care, "
+        "nurse, physician, specialist, health policy, insurance, prevention, recovery"),
     
     TopicDefinition("Science",
         "science, research, physics, climate, space, biology, discovery, study, experiment, "
         "innovation, laboratory, scientist, academic, publication, peer review, theory, hypothesis, "
-        "data analysis, findings, breakthrough, astronomy, chemistry, genetics, evolution"),
+        "data analysis, findings, breakthrough, astronomy, chemistry, genetics, evolution, "
+        "research paper, university, scientific method, observation, measurement, quantified, "
+        "STEM, natural sciences, experimental, scientific community, research funding"),
     
     TopicDefinition("Environment",
         "environment, climate change, emissions, sustainability, pollution, renewable energy, "
         "ecology, carbon, global warming, green energy, solar, wind, fossil fuels, conservation, "
-        "biodiversity, deforestation, recycling, waste, natural resources, ecosystem, carbon footprint"),
+        "biodiversity, deforestation, recycling, waste, natural resources, ecosystem, carbon footprint, "
+        "environmental policy, climate action, Paris agreement, net zero, carbon neutral, "
+        "wildlife, habitat, endangered species, environmental protection, green technology"),
     
     TopicDefinition("Sports",
         "sports, football, tennis, olympics, championship, athlete, tournament, match, league, "
         "race, team, coach, score, victory, defeat, training, competition, medal, record, "
-        "soccer, basketball, hockey, baseball, golf, swimming, athletics, boxing, cycling"),
+        "soccer, basketball, hockey, baseball, golf, swimming, athletics, boxing, cycling, "
+        "stadium, arena, playoffs, finals, qualifier, ranking, world cup, professional sports, "
+        "sports team, athlete performance, sporting event, sports industry"),
     
     TopicDefinition("Culture",
         "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, "
         "media, celebrity, concert, museum, gallery, painting, sculpture, dance, opera, "
-        "television, streaming, awards, cinema, actor, director, singer, album, performance"),
+        "television, streaming, awards, cinema, actor, director, singer, album, performance, "
+        "celebrity news, pop star, red carpet, outfit, fashion, social media, Instagram, "
+        "TikTok, fan, album release, tour, concert, performer, musician, entertainment industry, "
+        "gossip, show business, Hollywood, music industry, recording artist, viral, trending, "
+        "influencer, content creator, podcast, YouTube, Netflix, premiere, backstage, lifestyle"),
     
     TopicDefinition("Military & Defense",
         "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile, "
         "soldier, general, battlefield, ceasefire, peacekeeping, arms, ammunition, tank, aircraft, "
-        "security, intelligence, espionage, veteran, deployment, combat, strategic"),
+        "security, intelligence, espionage, veteran, deployment, combat, strategic, "
+        "military operation, defense policy, armed forces, military base, warfare, tactical, "
+        "national security, defense budget, military alliance, peace treaty"),
     
     TopicDefinition("Crime & Justice",
         "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, "
         "corruption, investigation, detective, prosecutor, judge, verdict, sentence, victim, "
-        "witness, evidence, lawsuit, legal, attorney, scandal, bribery, theft, robbery"),
+        "witness, evidence, lawsuit, legal, attorney, scandal, bribery, theft, robbery, "
+        "criminal, felony, misdemeanor, prosecution, defense attorney, courtroom, law, "
+        "legal system, judicial, criminal justice, parole, probation, conviction"),
     
     TopicDefinition("Business",
         "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, "
         "investment, IPO, earnings, quarterly report, shareholders, board, management, strategy, "
-        "market cap, valuation, startup, venture capital, funding, partnership, contract, deal"),
+        "market cap, valuation, startup, venture capital, funding, partnership, contract, deal, "
+        "entrepreneur, industry, commerce, trade, supply chain, logistics, retail business, "
+        "corporate, enterprise, business news, financial results, stock market, investors"),
     
     TopicDefinition("International Relations",
         "diplomacy, foreign policy, United Nations, sanctions, treaty, summit, ambassador, "
         "bilateral, geopolitics, international, embassy, consulate, trade agreement, alliance, "
-        "multilateral, cooperation, negotiation, delegation, state visit, global relations"),
+        "multilateral, cooperation, negotiation, delegation, state visit, global relations, "
+        "foreign minister, international law, diplomatic relations, cross-border, "
+        "international organization, global politics, world affairs, interstate"),
     
     TopicDefinition("Social Issues",
         "immigration, inequality, human rights, poverty, education, housing, discrimination, "
         "protests, social policy, welfare, unemployment benefits, healthcare access, gender, "
-        "LGBTQ, racial justice, civil rights, activism, demonstration, reform, social welfare"),
+        "LGBTQ, racial justice, civil rights, activism, demonstration, reform, social welfare, "
+        "social justice, minority rights, equal opportunity, social movement, community, "
+        "marginalized, disadvantaged, social support, public services, societal issues"),
     
     TopicDefinition("Energy",
         "energy, oil, gas, nuclear, electricity, power grid, renewables, coal, fuel, pipeline, "
         "petroleum, natural gas, LNG, refinery, power plant, energy crisis, consumption, "
-        "distribution, transmission, utility, blackouts, energy security, OPEC"),
+        "distribution, transmission, utility, blackouts, energy security, OPEC, "
+        "energy policy, energy market, fuel prices, energy production, power generation, "
+        "energy infrastructure, alternative energy, energy transition, sustainable energy"),
 ]
 
 TOPIC_LABELS: list[str] = [t.label for t in TOPICS]
