@@ -1,4 +1,5 @@
 import json
+import threading
 from pathlib import Path
 
 from pymongo import UpdateOne
@@ -8,6 +9,8 @@ from .db import get_db
 from src.config import get_mongo_settings
 
 DEBUG_DUMP_PATH = Path(__file__).with_name("txt.txt")
+_DUMP_INIT_LOCK = threading.Lock()
+_DUMP_INITIALIZED = False
 
 
 def _as_clean_string(value: object) -> str:
@@ -42,11 +45,18 @@ def _build_article_doc(raw: dict, feed_title: object) -> dict | None:
 
 def _dump_docs_to_txt(feed_title: object, docs: list[dict]) -> None:
     """Append normalized JSON docs to txt.txt before DB insertion."""
+    global _DUMP_INITIALIZED
+
     payload = {
         "feed_title": _as_clean_string(feed_title),
         "count": len(docs),
         "documents": docs,
     }
+
+    with _DUMP_INIT_LOCK:
+        if not _DUMP_INITIALIZED:
+            DEBUG_DUMP_PATH.write_text("", encoding="utf-8")
+            _DUMP_INITIALIZED = True
 
     with DEBUG_DUMP_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(payload, ensure_ascii=False))
@@ -85,7 +95,26 @@ def save_feed(feed: dict) -> dict:
         ops.append(
             UpdateOne(
                 {"url": doc["url"]},
-                {"$set": doc},
+                [
+                    {
+                        "$set": {
+                            "enrichment.status": {
+                                "$cond": [
+                                    {
+                                        "$or": [
+                                            {"$not": ["$enrichment.status"]},
+                                            {"$ne": ["$text", doc["text"]]},
+                                            {"$ne": ["$title", doc["title"]]},
+                                        ]
+                                    },
+                                    "pending",
+                                    "$enrichment.status",
+                                ]
+                            }
+                        }
+                    },
+                    {"$set": doc},
+                ],
                 upsert=True,
             )
         )

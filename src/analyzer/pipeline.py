@@ -170,14 +170,16 @@ async def enrich_articles(pipeline: AnalysisPipeline) -> int:
 
         result = await pipeline.run(article)
 
+        summary_text = str(result.get("summary", "")).strip()
+        enrichment_status = "done" if summary_text else "pending"
+
         set_fields: dict = {
-            "enrichment": {
-                "status": "done",
-                "topics":    result.get("topics", []),
-                "sentiment": _to_sentiment_score(result),
-                "summary":   result.get("summary", ""),
-            }
+            "enrichment.status": enrichment_status,
+            "enrichment.topics": result.get("topics", []),
+            "enrichment.sentiment": _to_sentiment_score(result),
         }
+        if summary_text:
+            set_fields["enrichment.summary"] = summary_text
 
         # vector lives at the top level per schema
         if "vector" in result:
