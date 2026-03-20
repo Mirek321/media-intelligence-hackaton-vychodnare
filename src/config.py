@@ -84,6 +84,21 @@ class TopicClassifierSettings(BaseSettings):
     )
 
 
+class SummarizerSettings(BaseSettings):
+    """Summarizer strategy configuration for LLM-based abstractive summaries."""
+
+    max_summary_tokens: int = 150
+    summary_style: str = "bullet"
+
+    model_config = SettingsConfigDict(
+        env_prefix="SUMMARIZER_",
+        env_file=(".env", "env.prod"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+
 @functools.lru_cache()
 def get_settings() -> AppSettings:
     return AppSettings()
@@ -104,6 +119,14 @@ def get_topic_classifier_settings() -> TopicClassifierSettings:
     return TopicClassifierSettings()
 
 
+@functools.lru_cache()
+def get_summarizer_settings() -> SummarizerSettings:
+    return SummarizerSettings()
+
+
 def initialize_app() -> None:
     get_settings()
     get_mongo_settings()
+    get_llm_settings()
+    get_topic_classifier_settings()
+    get_summarizer_settings()
