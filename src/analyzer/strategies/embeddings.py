@@ -1,82 +1,79 @@
+"""
+EmbeddingAnalyzer
+-----------------
+Sentence-embedding strategy that follows BaseAnalyzer so it slots into
+AnalysisPipeline alongside sentiment, topic, and summarizer.
+
+The heavy encode() call is synchronous (SentenceTransformer) so it is
+offloaded to a thread executor to avoid blocking the event loop.
+
+Pipeline output keys:
+    vector  list[float]  384-dim L2-normalised embedding (matches DB schema)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
 import numpy as np
-from itertools import islice
-from pymongo import UpdateOne
 from sentence_transformers import SentenceTransformer
 
-from src.config import get_embedding_settings, get_mongo_settings
-from src.db.db import get_db
+from src.analyzer.base import ArticleInput, BaseAnalyzer
+from src.config import EmbeddingSettings, get_embedding_settings
 
-_embedding_settings = get_embedding_settings()
-_mongo_settings = get_mongo_settings()
-
-
-def _build_text(doc: dict) -> str:
-    title = doc.get("title", "")
-    text = doc.get("text", "")
-    feed_title = doc.get("feed_title", "")
-
-    parts = []
-    if feed_title:
-        parts.append(f"Source: {feed_title}")
-    if title:
-        parts.append(title)
-    if text and text != title:
-        parts.append(text)
-
-    return ". ".join(parts)
+logger = logging.getLogger(__name__)
 
 
-def _generate_embeddings(texts: list[str], model: SentenceTransformer) -> np.ndarray:
-    embeddings = model.encode(texts, show_progress_bar=False, convert_to_numpy=True)
-    norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
-    norms[norms == 0] = 1.0
-    return (embeddings / norms).astype(np.float32)
+class EmbeddingAnalyzer(BaseAnalyzer):
+    """Generate L2-normalised sentence embeddings per article.
 
+    Instantiate once at app startup — model load is expensive.
+    """
 
-def _batched(iterable, n: int):
-    it = iter(iterable)
-    while chunk := list(islice(it, n)):
-        yield chunk
+    def __init__(self, settings: EmbeddingSettings | None = None) -> None:
+        self._settings = settings or get_embedding_settings()
+        logger.info("Loading embedding model: %s", self._settings.model_name)
+        self._model = SentenceTransformer(self._settings.model_name)
+        logger.info("EmbeddingAnalyzer ready")
 
+    # ------------------------------------------------------------------
+    # Text prep — mirrors the logic from the original embeddings.py
+    # ------------------------------------------------------------------
 
-def _process_batch(batch: list[dict], model: SentenceTransformer, collection) -> int:
-    texts = [_build_text(doc) for doc in batch]
-    embeddings = _generate_embeddings(texts, model)
+    @staticmethod
+    def _build_text(article: ArticleInput) -> str:
+        parts: list[str] = []
+        if article.source_name:
+            parts.append(f"Source: {article.source_name}")
+        if article.title:
+            parts.append(article.title)
+        if article.body and article.body != article.title:
+            parts.append(article.body)
+        return ". ".join(parts)
 
-    operations = [
-        UpdateOne(
-            {"_id": doc["_id"]},
-            {"$set": {"vector": embedding.tolist()}}
+    # ------------------------------------------------------------------
+    # Sync encode — called in executor so it doesn't block the loop
+    # ------------------------------------------------------------------
+
+    def _encode(self, text: str) -> np.ndarray:
+        return self._model.encode(
+            text,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+            show_progress_bar=False,
         )
-        for doc, embedding in zip(batch, embeddings)
-    ]
 
-    return collection.bulk_write(operations).modified_count
+    # ------------------------------------------------------------------
+    # BaseAnalyzer interface
+    # ------------------------------------------------------------------
 
-
-def build_article_embeddings(model: SentenceTransformer | None = None) -> None:
-    """Embed all articles missing a vector field and persist to MongoDB."""
-    if model is None:
-        print(f"Loading model: {_embedding_settings.model_name}")
-        model = SentenceTransformer(_embedding_settings.model_name)
-
-    collection = get_db()[_mongo_settings.articles_collection]
-
-    total = collection.count_documents({"vector": {"$exists": False}})
-    if total == 0:
-        print("No articles to embed.")
-        return
-
-    print(f"{total:,} articles to embed...")
-
-    cursor = collection.find(
-        {"vector": {"$exists": False}},
-        {"_id": 1, "title": 1, "text": 1, "feed_title": 1}
-    )
-
-    total_updated = 0
-    for batch in _batched(cursor, _embedding_settings.batch_size):
-        total_updated += _process_batch(batch, model, collection)
-        print(f"  [{total_updated:,}/{total:,}] embedded & saved")
-
-    print(f"Done. {total_updated:,} articles updated.")
+    async def analyze(self, article: ArticleInput) -> dict:
+        try:
+            text = self._build_text(article)
+            loop = asyncio.get_event_loop()
+            embedding: np.ndarray = await loop.run_in_executor(None, self._encode, text)
+            return {"vector": embedding.tolist()}
+        except Exception as exc:
+            logger.error("EmbeddingAnalyzer failed for '%s': %s", article.title[:60], exc)
+            return {}
