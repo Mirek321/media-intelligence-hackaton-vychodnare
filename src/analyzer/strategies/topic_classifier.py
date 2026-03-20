@@ -44,33 +44,75 @@ class TopicDefinition:
 
 TOPICS: list[TopicDefinition] = [
     TopicDefinition("Politics",
-        "government, elections, parliament, political parties, democracy, legislation, ministers, senate, congress"),
+        "government, elections, parliament, political parties, democracy, legislation, ministers, "
+        "senate, congress, voting, ballot, prime minister, president, coalition, opposition, "
+        "policy, lawmaking, referendum, campaign, candidate, politician, vote, ballot box"),
+    
     TopicDefinition("Economy",
-        "economy, GDP, inflation, unemployment, trade, markets, fiscal policy, recession, growth, budget"),
+        "economy, GDP, inflation, unemployment, trade, markets, fiscal policy, recession, growth, "
+        "budget, interest rates, central bank, currency, exchange rate, taxation, revenue, deficit, "
+        "surplus, economic indicators, consumer spending, retail, manufacturing, production"),
+    
     TopicDefinition("Technology",
-        "technology, artificial intelligence, software, hardware, startups, cybersecurity, robotics, internet, chips"),
+        "technology, artificial intelligence, AI, software, hardware, startups, cybersecurity, "
+        "robotics, internet, chips, digital, innovation, tech company, app, platform, data, "
+        "machine learning, cloud, computing, smartphone, gadget, semiconductor, processor, "
+        "automation, algorithm, programming, developer, code, SaaS, blockchain, crypto"),
+    
     TopicDefinition("Health",
-        "health, medicine, disease, pandemic, hospital, pharmaceutical, mental health, vaccine, treatment, doctors"),
+        "health, medicine, disease, pandemic, hospital, pharmaceutical, mental health, vaccine, "
+        "treatment, doctors, patients, healthcare, clinic, surgery, therapy, diagnosis, symptoms, "
+        "illness, medical research, drug, medication, wellness, nutrition, fitness, epidemic"),
+    
     TopicDefinition("Science",
-        "science, research, physics, climate, space, biology, discovery, study, experiment, innovation"),
+        "science, research, physics, climate, space, biology, discovery, study, experiment, "
+        "innovation, laboratory, scientist, academic, publication, peer review, theory, hypothesis, "
+        "data analysis, findings, breakthrough, astronomy, chemistry, genetics, evolution"),
+    
     TopicDefinition("Environment",
-        "environment, climate change, emissions, sustainability, pollution, renewable energy, ecology, carbon"),
+        "environment, climate change, emissions, sustainability, pollution, renewable energy, "
+        "ecology, carbon, global warming, green energy, solar, wind, fossil fuels, conservation, "
+        "biodiversity, deforestation, recycling, waste, natural resources, ecosystem, carbon footprint"),
+    
     TopicDefinition("Sports",
-        "sports, football, tennis, olympics, championship, athlete, tournament, match, league, race"),
+        "sports, football, tennis, olympics, championship, athlete, tournament, match, league, "
+        "race, team, coach, score, victory, defeat, training, competition, medal, record, "
+        "soccer, basketball, hockey, baseball, golf, swimming, athletics, boxing, cycling"),
+    
     TopicDefinition("Culture",
-        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, celebrity, streaming"),
+        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, "
+        "media, celebrity, concert, museum, gallery, painting, sculpture, dance, opera, "
+        "television, streaming, awards, cinema, actor, director, singer, album, performance"),
+    
     TopicDefinition("Military & Defense",
-        "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile"),
+        "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile, "
+        "soldier, general, battlefield, ceasefire, peacekeeping, arms, ammunition, tank, aircraft, "
+        "security, intelligence, espionage, veteran, deployment, combat, strategic"),
+    
     TopicDefinition("Crime & Justice",
-        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, corruption, complaint, lawsuit"),
+        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, "
+        "corruption, investigation, detective, prosecutor, judge, verdict, sentence, victim, "
+        "witness, evidence, lawsuit, legal, attorney, scandal, bribery, theft, robbery"),
+    
     TopicDefinition("Business",
-        "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, investment, IPO"),
+        "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, "
+        "investment, IPO, earnings, quarterly report, shareholders, board, management, strategy, "
+        "market cap, valuation, startup, venture capital, funding, partnership, contract, deal"),
+    
     TopicDefinition("International Relations",
-        "diplomacy, foreign policy, United Nations, sanctions, treaty, summit, ambassador, bilateral, geopolitics"),
+        "diplomacy, foreign policy, United Nations, sanctions, treaty, summit, ambassador, "
+        "bilateral, geopolitics, international, embassy, consulate, trade agreement, alliance, "
+        "multilateral, cooperation, negotiation, delegation, state visit, global relations"),
+    
     TopicDefinition("Social Issues",
-        "immigration, inequality, human rights, poverty, education, housing, discrimination, protests, social policy"),
+        "immigration, inequality, human rights, poverty, education, housing, discrimination, "
+        "protests, social policy, welfare, unemployment benefits, healthcare access, gender, "
+        "LGBTQ, racial justice, civil rights, activism, demonstration, reform, social welfare"),
+    
     TopicDefinition("Energy",
-        "energy, oil, gas, nuclear, electricity, power grid, renewables, coal, fuel, pipeline"),
+        "energy, oil, gas, nuclear, electricity, power grid, renewables, coal, fuel, pipeline, "
+        "petroleum, natural gas, LNG, refinery, power plant, energy crisis, consumption, "
+        "distribution, transmission, utility, blackouts, energy security, OPEC"),
 ]
 
 TOPIC_LABELS: list[str] = [t.label for t in TOPICS]

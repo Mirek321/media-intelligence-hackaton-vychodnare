@@ -81,7 +81,7 @@ def get_llm_settings() -> LLMSettings:
 class TopicClassifierSettings(BaseSettings):
     model_name: str = "all-MiniLM-L6-v2"
     primary_threshold: float = 0.25
-    secondary_threshold: float = 0.22
+    secondary_threshold: float = 0.18
     drop_margin: float = 0.15
     max_labels: int = 3
     body_char_limit: int = 512
