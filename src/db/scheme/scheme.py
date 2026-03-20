@@ -1,7 +1,7 @@
 article_validator={
     "$jsonSchema": {
         "bsonType": "object",
-        "required": ["url", "title", "text", "author", "published_date", "feed_title"],
+        "required": ["url", "title", "text", "author", "published_date", "feed_title", "language", "country"],
         "properties": {
             "url":          {"bsonType": "string"},
             "title":        {"bsonType": "string"},
@@ -10,7 +10,7 @@ article_validator={
             "published_date":{"bsonType": "string"},
             "feed_title":   {"bsonType": "string"},
 
-            "source_lang":  {"bsonType": "string"},
+            "language":  {"bsonType": "string"},
             "country":      {"bsonType": "string"},
             
             
@@ -20,7 +20,7 @@ article_validator={
                 "properties":   {
                     "status":   {"bsonType": "string", "enum": ["done", "pending"]},
                     "topics":   {"bsonType": "array", "items": {"bsonType": "string"}},
-                    "sentiment":{"bsonType": "double", "minimum": 0, "maximum": 1},
+                    "sentiment":{"bsonType": "double", "minimum": -1, "maximum": 1},
                     "summary":  {"bsonType": "string"},
                 }
             }
