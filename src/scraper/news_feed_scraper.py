@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+import atexit
 import json
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from importlib import import_module
 from collections.abc import Mapping
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Sequence
 
 import httpx
 
-from .base import BaseScraper
+from .base import BaseScraper, UrlGroup
 
 
 DEFAULT_HEADERS: dict[str, str] = {
@@ -24,17 +25,56 @@ DEFAULT_HEADERS: dict[str, str] = {
 
 
 class NewsFeedScraper(BaseScraper):
-	"""Scrape RSS/Atom feeds and extract full text from linked articles."""
+	"""Scrape RSS/Atom feeds and extract full text from linked articles.
 
-	def __init__(self) -> None:
+	All configuration is provided at construction time so that ``run()``
+	takes no arguments:
+
+	    scraper = NewsFeedScraper(
+	        urls=ALL_LINKS,
+	        max_workers=8,
+	        article_workers=4,
+	        feed_entry_limit=10,
+	    )
+	    results = scraper.run()
+	"""
+
+	def __init__(
+		self,
+		urls: Sequence[UrlGroup],
+		*,
+		max_workers: int = 4,
+		article_workers: int = 2,
+		feed_entry_limit: int | None = None,
+		timeout: float = 12.0,
+		min_text_length: int = 120,
+		timing: bool = True,
+		timing_hook: Callable[[Dict[str, Any]], Any] | None = None,
+		timing_print_at_exit: bool = True,
+	) -> None:
+		self._urls = urls
+		self._max_workers = max_workers
+		self._scraper_kwargs: Dict[str, Any] = {
+			"article_workers": article_workers,
+			"feed_entry_limit": feed_entry_limit,
+			"timeout": timeout,
+			"min_text_length": min_text_length,
+			"timing": timing,
+			"timing_hook": timing_hook,
+			"timing_print_at_exit": timing_print_at_exit,
+		}
+
 		self._feedparser = import_module("feedparser")
 		self._trafilatura = import_module("trafilatura")
 		self._http_client = httpx.Client(
 			headers=DEFAULT_HEADERS,
 			limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
 			follow_redirects=True,
-			timeout=12.0,
+			timeout=timeout,
 		)
+		self._t0_run: float = 0.0
+		self._collected_timing: list[Dict[str, Any]] = []
+		self._active_timing_hook: Callable[[Dict[str, Any]], Any] | None = None
 
 	def __del__(self) -> None:
 		try:
@@ -42,22 +82,111 @@ class NewsFeedScraper(BaseScraper):
 		except Exception:
 			pass
 
+	# ------------------------------------------------------------------ #
+	# Public entry point                                                   #
+	# ------------------------------------------------------------------ #
+
+	def run(self, on_result=None) -> list[Dict[str, Any]]:
+		"""Scrape all configured feeds and return aggregated results."""
+		return super().run(
+			self._urls,
+			max_workers=self._max_workers,
+			on_result=on_result,
+			**self._scraper_kwargs,
+		)
+
+	# ------------------------------------------------------------------ #
+	# BaseScraper hooks                                                    #
+	# ------------------------------------------------------------------ #
+
+	def before_run(self, urls: list[str], **kwargs: Any) -> None:
+		self._t0_run = time.perf_counter()
+		self._collected_timing = []
+
+		timing_requested = bool(kwargs.get("timing", True))
+		provided_timing_hook = kwargs.get("timing_hook")
+
+		if timing_requested:
+			def _collect_timing(metric: Dict[str, Any]) -> None:
+				self._collected_timing.append(metric)
+				if callable(provided_timing_hook):
+					provided_timing_hook(metric)
+
+			# Store on self so scrape_url can read it without kwargs mutation.
+			self._active_timing_hook = _collect_timing
+		else:
+			self._active_timing_hook = provided_timing_hook if callable(provided_timing_hook) else None
+
+	def after_run(self, results: List[Dict[str, Any]], **kwargs: Any) -> None:
+		total_elapsed = time.perf_counter() - self._t0_run
+		timing_requested = bool(kwargs.get("timing", True))
+		timing_print_at_exit = bool(kwargs.get("timing_print_at_exit", True))
+
+		total_feeds = len(results)
+		total_entries_seen = sum(int(r.get("total_entries_seen", 0)) for r in results)
+		entries_seen_per_feed = [
+			{"feed_url": r.get("feed_url"), "entries_seen": int(r.get("total_entries_seen", 0))}
+			for r in results
+		]
+		total_articles = sum(len(r.get("articles", [])) for r in results)
+		total_successful_feeds = sum(1 for r in results if r.get("scrape_success"))
+		total_successful_articles = sum(int(r.get("successful_articles", 0)) for r in results)
+
+		log_lines: list[str] = []
+
+		if timing_requested:
+			for metric in self._collected_timing:
+				log_lines.append(f"[scraper-timing] {json.dumps(metric, ensure_ascii=False)}")
+
+		log_lines.append(
+			"[pipeline-summary] "
+			+ json.dumps(
+				{
+					"total_elapsed_seconds": round(total_elapsed, 4),
+					"feeds_total": total_feeds,
+					"feeds_successful": total_successful_feeds,
+					"entries_seen_total_all_feeds": total_entries_seen,
+					"entries_seen_per_feed": entries_seen_per_feed,
+					"articles_total": total_articles,
+					"articles_successful": total_successful_articles,
+					"article_workers": kwargs.get("article_workers"),
+				},
+				ensure_ascii=False,
+			)
+		)
+
+		if timing_print_at_exit:
+			def _emit_logs_at_exit(lines: list[str]) -> None:
+				print("")
+				for line in lines:
+					print(line)
+
+			atexit.register(_emit_logs_at_exit, log_lines)
+		else:
+			for line in log_lines:
+				print(line)
+
+	# ------------------------------------------------------------------ #
+	# Core scraping                                                        #
+	# ------------------------------------------------------------------ #
+
 	def scrape_url(self, url: str, **kwargs: Any) -> Dict[str, Any] | None:
 		"""Scrape one feed URL and return extracted article payloads."""
 		t0_total = time.perf_counter()
-		timing_enabled = bool(kwargs.get("timing", True))
-		timing_hook = kwargs.get("timing_hook")
-		if timing_hook is not None and not callable(timing_hook):
-			raise TypeError("timing_hook must be callable when provided.")
+
+		# Use the timing hook stored by before_run rather than kwargs,
+		# since before_run cannot mutate the caller's kwargs dict.
+		timing_hook = self._active_timing_hook
+		timing_enabled = False  # per-feed console print suppressed; hook collects instead
 
 		raw_entry_limit = kwargs.get("feed_entry_limit")
 		entry_limit: int | None = int(raw_entry_limit) if raw_entry_limit is not None else None
-		raw_article_workers = kwargs.get("article_workers", 2)
-		article_workers: int = max(1, int(raw_article_workers))
+		article_workers: int = max(1, int(kwargs.get("article_workers", 2)))
 
 		t0_parse = time.perf_counter()
 		parsed = self._feedparser.parse(url)
 		parse_seconds = time.perf_counter() - t0_parse
+
 		if getattr(parsed, "bozo", False) and not getattr(parsed, "entries", None):
 			bozo_error = str(getattr(parsed, "bozo_exception", "feed_parse_failed"))
 			self._emit_timing(
@@ -87,6 +216,7 @@ class NewsFeedScraper(BaseScraper):
 		entries = list(getattr(parsed, "entries", []))
 		if entry_limit is not None:
 			entries = entries[:entry_limit]
+
 		entry_payloads: list[dict[str, str | None]] = []
 		for entry in entries:
 			entry_link = entry.get("link")
@@ -103,33 +233,31 @@ class NewsFeedScraper(BaseScraper):
 		articles: List[Dict[str, Any]] = []
 		article_durations: list[float] = []
 		t0_extract = time.perf_counter()
+
 		if article_workers == 1:
 			for payload in entry_payloads:
 				article_payload, elapsed = self._extract_article_timed(payload["link"] or "", **kwargs)
 				article_durations.append(elapsed)
-				if article_payload is None:
-					continue
-				articles.append(article_payload)
+				if article_payload is not None:
+					articles.append(article_payload)
 		else:
 			with ThreadPoolExecutor(max_workers=min(article_workers, max(1, len(entry_payloads)))) as executor:
 				future_to_entry: dict[Future[tuple[Dict[str, Any] | None, float]], dict[str, str | None]] = {
 					executor.submit(self._extract_article_timed, payload["link"] or "", **kwargs): payload
 					for payload in entry_payloads
 				}
-
 				for future in as_completed(future_to_entry):
-					entry_payload = future_to_entry[future]
 					article_payload, elapsed = future.result()
 					article_durations.append(elapsed)
-					if article_payload is None:
-						continue
-					articles.append(article_payload)
-		extract_seconds = time.perf_counter() - t0_extract
+					if article_payload is not None:
+						articles.append(article_payload)
 
+		extract_seconds = time.perf_counter() - t0_extract
 		success_count = sum(1 for article in articles if article.get("scrape_success"))
 		avg_article_seconds = (
 			sum(article_durations) / len(article_durations) if article_durations else 0.0
 		)
+
 		self._emit_timing(
 			enabled=timing_enabled,
 			hook=timing_hook,

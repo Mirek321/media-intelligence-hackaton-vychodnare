@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
-from typing import Any, Dict, Iterable, List, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Sequence
 
 
 UrlGroup = dict[str, str] | list[str]
@@ -19,11 +19,15 @@ class BaseScraper(ABC):
 		urls: Sequence[UrlGroup],
 		*,
 		max_workers: int | None = None,
+		on_result: Callable[[Dict[str, Any]], None] | None = None,
 		**kwargs: Any,
 	) -> List[Dict[str, Any]]:
 		"""Run the scraper over nested URL groups and collect results.
 
-		URLs are processed in parallel using a thread pool.
+		URLs are processed in parallel using a thread pool. If ``on_result``
+		is provided it is called with each feed result as it completes,
+		allowing callers to process or persist results without buffering
+		the entire dataset in memory.
 		"""
 		flattened_urls: List[str] = self._flatten_urls(urls)
 		self.before_run(flattened_urls, **kwargs)
@@ -31,7 +35,7 @@ class BaseScraper(ABC):
 		results: List[Dict[str, Any]] = []
 		with ThreadPoolExecutor(max_workers=max_workers) as executor:
 			future_to_url: dict[Future[Dict[str, Any] | None], str] = {
-				executor.submit(self.scrape_url, url, feed_entry_limit=5, **kwargs): url
+				executor.submit(self.scrape_url, url, **kwargs): url
 				for url in flattened_urls
 			}
 
@@ -40,6 +44,8 @@ class BaseScraper(ABC):
 				try:
 					result: Dict[str, Any] | None = future.result()
 					if result is not None:
+						if on_result is not None:
+							on_result(result)
 						results.append(result)
 				except Exception as exc:
 					if not self.on_error(url, exc, **kwargs):
