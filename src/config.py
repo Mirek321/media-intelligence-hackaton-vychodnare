@@ -1,5 +1,4 @@
 import functools
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +9,7 @@ class AppSettings(BaseSettings):
     log_level: str = "info"
     feed_timeout_seconds: float = 8.0
     port: int = 8000
+    scraper_max_workers: int = 8
 
     model_config = SettingsConfigDict(
         env_prefix="APP_",
@@ -23,12 +23,16 @@ class AppSettings(BaseSettings):
     def is_production(self) -> bool:
         return self.env.lower() == "production"
 
+@functools.lru_cache()
+def get_app_settings() -> AppSettings:
+    return AppSettings()
+
 
 class MongoSettings(BaseSettings):
     """MongoDB settings loaded from environment variables or .env files."""
 
     uri: str = "mongodb://localhost:27017"
-    db_name: str = "media_intelligence"
+    db: str = "media_intelligence"
     articles_collection: str = "articles"
     summaries_collection: str = "summaries"
     connect_timeout_ms: int = 5000
@@ -41,6 +45,11 @@ class MongoSettings(BaseSettings):
         extra="ignore",
         frozen=True,
     )
+
+
+@functools.lru_cache()
+def get_mongo_settings() -> MongoSettings:
+    return MongoSettings()
 
 
 class LLMSettings(BaseSettings):
@@ -64,6 +73,10 @@ class LLMSettings(BaseSettings):
         frozen=True,
     )
 
+@functools.lru_cache()
+def get_llm_settings() -> LLMSettings:
+    return LLMSettings()
+
 
 class TopicClassifierSettings(BaseSettings):
     """Topic classifier defaults and thresholds."""
@@ -83,6 +96,10 @@ class TopicClassifierSettings(BaseSettings):
         frozen=True,
     )
 
+@functools.lru_cache()
+def get_topic_classifier_settings() -> TopicClassifierSettings:
+    return TopicClassifierSettings()
+
 
 class SummarizerSettings(BaseSettings):
     """Summarizer strategy configuration for LLM-based abstractive summaries."""
@@ -98,35 +115,26 @@ class SummarizerSettings(BaseSettings):
         frozen=True,
     )
 
-
-@functools.lru_cache()
-def get_settings() -> AppSettings:
-    return AppSettings()
-
-
-@functools.lru_cache()
-def get_mongo_settings() -> MongoSettings:
-    return MongoSettings()
-
-
-@functools.lru_cache()
-def get_llm_settings() -> LLMSettings:
-    return LLMSettings()
-
-
-@functools.lru_cache()
-def get_topic_classifier_settings() -> TopicClassifierSettings:
-    return TopicClassifierSettings()
-
-
 @functools.lru_cache()
 def get_summarizer_settings() -> SummarizerSettings:
     return SummarizerSettings()
 
 
-def initialize_app() -> None:
-    get_settings()
-    get_mongo_settings()
-    get_llm_settings()
-    get_topic_classifier_settings()
-    get_summarizer_settings()
+class EmbeddingSettings(BaseSettings):
+    """Embedding settings for article vector generation."""
+
+    model_name: str = "all-MiniLM-L6-v2"
+    batch_size: int = 64
+    schedule_interval_minutes: int = 30
+
+    model_config = SettingsConfigDict(
+        env_prefix="EMBEDDING_",
+        env_file=(".env", "env.prod"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+@functools.lru_cache()
+def get_embedding_settings() -> EmbeddingSettings:
+    return EmbeddingSettings()
