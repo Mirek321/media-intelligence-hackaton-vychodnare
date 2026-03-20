@@ -45,6 +45,6 @@ def main() -> None:
 
 	try:
 		scraper.run(on_result=on_result)
-	finally:
-		debug_file.write("\n]")
-		debug_file.close()
+	#finally:
+	#	debug_file.write("\n]")
+	#	debug_file.close()
