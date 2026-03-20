@@ -2,17 +2,20 @@ from typing import Dict, List
 
 ALL_LINKS: List[Dict[str, str]] = [
     {
-        "country": "DE",
+        "country": "Germany",
+        "language": "German",
         "name": "Der Spiegel",
         "link": "https://www.spiegel.de/schlagzeilen/index.rss",
     },
     {
-        "country": "CZ",
+        "country": "Czech Republic",
+        "language": "Czech",
         "name": "CT24",
         "link": "https://ct24.ceskatelevize.cz/rss/hlavni-zpravy",
     },
     {
-        "country": "INT",
+        "country": "International",
+        "language": "English",
         "name": "BBC World News",
         "link": "http://feeds.bbci.co.uk/news/world/rss.xml",
     },

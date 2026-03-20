@@ -42,6 +42,11 @@ def main() -> None:
 			future.result()
 
 
+def run_scraping_pipeline() -> None:
+	"""Backward-compatible alias for the pipeline entrypoint."""
+	main()
+
+
 def _process_and_save_feed(raw_feed: Dict[str, Any]) -> None:
 	"""Format, translate, and save a feed (runs in formatter thread pool)."""
 	try:

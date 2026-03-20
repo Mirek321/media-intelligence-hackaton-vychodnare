@@ -15,24 +15,10 @@ SPACES_RE = re.compile(r'\s+')
 
 TRANSLATION_WORKERS = max(1, int(os.getenv("TRANSLATION_WORKERS", "2")))
 
-COUNTRY_TO_LANGUAGE: dict[str, str] = {
-    "DE": "German",
-    "GERMANY": "German",
-    "CZ": "Czech",
-    "CZECHIA": "Czech",
-    "CZECH REPUBLIC": "Czech",
-}
-
-FEED_TITLE_LANGUAGES: dict[str, str] = {
-    "DER SPIEGEL - Schlagzeilen": "German",
-    "ČT24 — Výběr redakce": "Czech",
-}
-
 FEED_URL_LANGUAGES: dict[str, str] = {}
 for item in ALL_LINKS:
     feed_url = item.get("link", "").strip()
-    country = item.get("country", "").strip().upper()
-    language = COUNTRY_TO_LANGUAGE.get(country)
+    language = item.get("language", "").strip().title()
     if feed_url and language:
         FEED_URL_LANGUAGES[feed_url] = language
 
@@ -116,20 +102,25 @@ class ArticleFormatter:
     def _translate_feed(self, feed: Dict[str, Any]) -> Dict[str, Any]:
         lang = FEED_URL_LANGUAGES.get(feed.get("feed_url", ""))
         if not lang:
-            lang = FEED_TITLE_LANGUAGES.get(feed.get("feed_title", ""))
-        if not lang:
+            return feed
+        if lang == "English":
             return feed
 
         articles = feed["articles"]
         translated: list[Dict[str, Any] | None] = [None] * len(articles)
+        print(f"[translate] {feed.get('feed_title') or feed.get('feed_url')} ({len(articles)} articles, lang={lang})")
 
         with ThreadPoolExecutor(max_workers=min(TRANSLATION_WORKERS, max(1, len(articles)))) as executor:
             future_to_index = {
                 executor.submit(self._translate_article, article, lang): i
                 for i, article in enumerate(articles)
             }
+            completed = 0
             for future in as_completed(future_to_index):
                 translated[future_to_index[future]] = future.result()
+                completed += 1
+                if completed % 5 == 0 or completed == len(articles):
+                    print(f"[translate] progress {completed}/{len(articles)} for {feed.get('feed_title') or feed.get('feed_url')}")
 
         feed["articles"] = translated
         return feed

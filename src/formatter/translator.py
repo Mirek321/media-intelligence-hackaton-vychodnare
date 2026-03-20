@@ -26,6 +26,8 @@ MAX_CONCURRENT_REQUESTS = max(1, int(os.getenv("TRANSLATOR_MAX_CONCURRENCY", "1"
 MIN_REQUEST_INTERVAL_SECONDS = max(0.0, float(os.getenv("TRANSLATOR_MIN_INTERVAL_SECONDS", "1.2")))
 REQUEST_JITTER_SECONDS = max(0.0, float(os.getenv("TRANSLATOR_JITTER_SECONDS", "0.3")))
 TRANSLATION_CACHE_PATH = os.getenv("TRANSLATION_CACHE_PATH", "data/translation_cache.sqlite")
+REQUEST_TIMEOUT_SECONDS = max(10.0, float(os.getenv("TRANSLATOR_REQUEST_TIMEOUT_SECONDS", "35")))
+MAX_TOKENS = max(256, int(os.getenv("TRANSLATOR_MAX_TOKENS", "6000")))
 
 _REQUEST_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
 _RATE_LIMIT_LOCK = threading.Lock()
@@ -147,7 +149,7 @@ def simple_query(prompt: str, system_prompt: str) -> str:
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 30000,
+        "max_tokens": MAX_TOKENS,
     }
 
     backoff = INITIAL_BACKOFF
@@ -159,7 +161,7 @@ def simple_query(prompt: str, system_prompt: str) -> str:
                     f"{API_BASE_URL}/chat/completions",
                     headers=headers,
                     json=payload,
-                    timeout=60,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
                 )
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"].strip()
