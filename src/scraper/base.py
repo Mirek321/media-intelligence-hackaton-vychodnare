@@ -31,7 +31,7 @@ class BaseScraper(ABC):
 		results: List[Dict[str, Any]] = []
 		with ThreadPoolExecutor(max_workers=max_workers) as executor:
 			future_to_url: dict[Future[Dict[str, Any] | None], str] = {
-				executor.submit(self.scrape_url, url, **kwargs): url
+				executor.submit(self.scrape_url, url, feed_entry_limit=5, **kwargs): url
 				for url in flattened_urls
 			}
 

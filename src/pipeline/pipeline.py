@@ -9,7 +9,13 @@ from src.config import get_settings
 from src.scraper.news_feed_scraper import NewsFeedScraper
 from src.scraper.base import UrlGroup
 from src.scraper.links import ALL_LINKS
+from src.formatter.formatter import format_articles
+from src.formatter.translator import translate_to_english
+from pathlib import Path
+import json
+import asyncio
 
+OUTPUT_FILE = Path("data/articles.json") 
 
 def run_scraping_pipeline(
 	urls: Sequence[UrlGroup] | None = None,
@@ -96,3 +102,25 @@ def run_scraping_pipeline(
 			print(line)
 
 	return results
+
+def run_formatter_pipeline():
+    """Run formatter and translation of the text"""
+    raw_articles = run_scraping_pipeline(urls=ALL_LINKS)
+
+    formatted_articles = format_articles(raw_articles)
+
+    for feed in formatted_articles:
+        print(feed["feed_title"])
+        elif feed["feed_title"] == "DER SPIEGEL - Schlagzeilen":
+            for article in feed["articles"]:
+                article["title"] = translate_to_english(article["title"], "German")
+                article["text"] = translate_to_english(article["text"], "German")
+        elif feed["feed_title"] == "ČT24 — Výběr redakce":
+            for article in feed["articles"]:
+                article["title"] = translate_to_english(article["title"], "Czech")
+                article["text"] = translate_to_english(article["text"], "Czech")
+
+    with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
+        json.dump(formatted_articles, f, ensure_ascii=False, indent=2)
+            
+
