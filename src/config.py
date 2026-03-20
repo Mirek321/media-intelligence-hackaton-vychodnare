@@ -23,6 +23,11 @@ class AppSettings(BaseSettings):
     def is_production(self) -> bool:
         return self.env.lower() == "production"
 
+
+@functools.lru_cache()
+def get_settings() -> AppSettings:
+    return get_app_settings()
+
 @functools.lru_cache()
 def get_app_settings() -> AppSettings:
     return AppSettings()
