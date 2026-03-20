@@ -17,11 +17,18 @@ TRANSLATION_WORKERS = max(1, int(os.getenv("TRANSLATION_WORKERS", "2")))
 TRANSLATION_BATCH_SIZE = max(1, int(os.getenv("TRANSLATION_BATCH_SIZE", "4")))
 
 FEED_URL_LANGUAGES: dict[str, str] = {}
+FEED_URL_META: dict[str, dict[str, str]] = {}
 for item in ALL_LINKS:
     feed_url = item.get("link", "").strip()
     language = item.get("language", "").strip().title()
+    country = item.get("country", "").strip()
     if feed_url and language:
         FEED_URL_LANGUAGES[feed_url] = language
+    if feed_url:
+        FEED_URL_META[feed_url] = {
+            "language": language,
+            "country": country,
+        }
 
 
 class ArticleFormatter:
@@ -105,12 +112,33 @@ class ArticleFormatter:
             article["text"] = translated[i * 2 + 1]
         return articles
 
+    @staticmethod
+    def _apply_article_metadata(article: Dict[str, Any], language: str, country: str) -> Dict[str, Any]:
+        if language and not str(article.get("language", "")).strip():
+            article["language"] = language
+        if country and not str(article.get("country", "")).strip():
+            article["country"] = country
+        return article
+
+    def _apply_feed_metadata(self, feed: Dict[str, Any]) -> Dict[str, Any]:
+        meta = FEED_URL_META.get(feed.get("feed_url", ""), {})
+        language = meta.get("language", "")
+        country = meta.get("country", "")
+
+        if not language and not country:
+            return feed
+
+        for article in feed.get("articles", []):
+            if article is not None:
+                self._apply_article_metadata(article, language, country)
+        return feed
+
     def _translate_feed(self, feed: Dict[str, Any]) -> Dict[str, Any]:
         lang = FEED_URL_LANGUAGES.get(feed.get("feed_url", ""))
         if not lang:
-            return feed
+            return self._apply_feed_metadata(feed)
         if lang == "English":
-            return feed
+            return self._apply_feed_metadata(feed)
 
         articles = feed["articles"]
         translated: list[Dict[str, Any] | None] = [None] * len(articles)
@@ -137,7 +165,7 @@ class ArticleFormatter:
                     print(f"[translate] progress {completed}/{len(articles)} for {feed.get('feed_title') or feed.get('feed_url')}")
 
         feed["articles"] = translated
-        return feed
+        return self._apply_feed_metadata(feed)
 
     def _translate_all(self, feeds: list[Dict[str, Any]]) -> list[Dict[str, Any]]:
         for feed in feeds:

@@ -35,46 +35,113 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Taxonomy
 # ---------------------------------------------------------------------------
-# Each topic has a short label plus a richer descriptor sentence.
-# The descriptor is what actually gets embedded — it gives the model more
-# semantic surface area than a single word like "Politics".
-# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class TopicDefinition:
-    label: str          # the clean string stored in MongoDB / returned by API
-    descriptor: str     # embedded at startup; never exposed externally
+    label: str
+    descriptor: str
 
 
 TOPICS: list[TopicDefinition] = [
     TopicDefinition("Politics",
-        "government, elections, parliament, political parties, democracy, legislation, ministers, senate, congress"),
+        "government, elections, parliament, political parties, democracy, legislation, ministers, "
+        "senate, congress, voting, ballot, prime minister, president, coalition, opposition, "
+        "policy, lawmaking, referendum, campaign, candidate, politician, vote, ballot box, "
+        "lawmaker, deputy, cabinet, administration, executive, legislative, electoral, partisan"),
+    
     TopicDefinition("Economy",
-        "economy, GDP, inflation, unemployment, trade, markets, fiscal policy, recession, growth, budget"),
+        "economy, GDP, inflation, unemployment, trade, markets, fiscal policy, recession, growth, "
+        "budget, interest rates, central bank, currency, exchange rate, taxation, revenue, deficit, "
+        "surplus, economic indicators, consumer spending, retail, manufacturing, production, "
+        "wages, employment, labor market, economic data, financial reports, monetary policy"),
+    
     TopicDefinition("Technology",
-        "technology, artificial intelligence, software, hardware, startups, cybersecurity, robotics, internet, chips"),
+        "technology, artificial intelligence, AI, software, hardware, startups, cybersecurity, "
+        "robotics, internet, chips, digital, innovation, tech company, app, platform, data, "
+        "machine learning, cloud, computing, smartphone, gadget, semiconductor, processor, "
+        "automation, algorithm, programming, developer, code, SaaS, blockchain, crypto, "
+        "Google, Microsoft, Apple, OpenAI, Tesla, Meta, Amazon, NVIDIA, Intel, Samsung, "
+        "iPhone, Android, Windows, ChatGPT, software update, app launch, data breach, "
+        "tech industry, Silicon Valley, digital transformation, IT, telecommunications"),
+    
     TopicDefinition("Health",
-        "health, medicine, disease, pandemic, hospital, pharmaceutical, mental health, vaccine, treatment, doctors"),
+        "health, medicine, disease, pandemic, hospital, pharmaceutical, mental health, vaccine, "
+        "treatment, doctors, patients, healthcare, clinic, surgery, therapy, diagnosis, symptoms, "
+        "illness, medical research, drug, medication, wellness, nutrition, fitness, epidemic, "
+        "public health, healthcare system, medical device, clinical trial, patient care, "
+        "nurse, physician, specialist, health policy, insurance, prevention, recovery"),
+    
     TopicDefinition("Science",
-        "science, research, physics, climate, space, biology, discovery, study, experiment, innovation"),
+        "science, research, physics, climate, space, biology, discovery, study, experiment, "
+        "innovation, laboratory, scientist, academic, publication, peer review, theory, hypothesis, "
+        "data analysis, findings, breakthrough, astronomy, chemistry, genetics, evolution, "
+        "research paper, university, scientific method, observation, measurement, quantified, "
+        "STEM, natural sciences, experimental, scientific community, research funding"),
+    
     TopicDefinition("Environment",
-        "environment, climate change, emissions, sustainability, pollution, renewable energy, ecology, carbon"),
+        "environment, climate change, emissions, sustainability, pollution, renewable energy, "
+        "ecology, carbon, global warming, green energy, solar, wind, fossil fuels, conservation, "
+        "biodiversity, deforestation, recycling, waste, natural resources, ecosystem, carbon footprint, "
+        "environmental policy, climate action, Paris agreement, net zero, carbon neutral, "
+        "wildlife, habitat, endangered species, environmental protection, green technology"),
+    
     TopicDefinition("Sports",
-        "sports, football, tennis, olympics, championship, athlete, tournament, match, league, race"),
+        "sports, football, tennis, olympics, championship, athlete, tournament, match, league, "
+        "race, team, coach, score, victory, defeat, training, competition, medal, record, "
+        "soccer, basketball, hockey, baseball, golf, swimming, athletics, boxing, cycling, "
+        "stadium, arena, playoffs, finals, qualifier, ranking, world cup, professional sports, "
+        "sports team, athlete performance, sporting event, sports industry"),
+    
     TopicDefinition("Culture",
-        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, media"),
+        "culture, arts, music, film, literature, exhibition, festival, theatre, entertainment, "
+        "media, celebrity, concert, museum, gallery, painting, sculpture, dance, opera, "
+        "television, streaming, awards, cinema, actor, director, singer, album, performance, "
+        "celebrity news, pop star, red carpet, outfit, fashion, social media, Instagram, "
+        "TikTok, fan, album release, tour, concert, performer, musician, entertainment industry, "
+        "gossip, show business, Hollywood, music industry, recording artist, viral, trending, "
+        "influencer, content creator, podcast, YouTube, Netflix, premiere, backstage, lifestyle"),
+    
     TopicDefinition("Military & Defense",
-        "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile"),
+        "military, army, war, conflict, weapons, NATO, defense, troops, navy, airforce, missile, "
+        "soldier, general, battlefield, ceasefire, peacekeeping, arms, ammunition, tank, aircraft, "
+        "security, intelligence, espionage, veteran, deployment, combat, strategic, "
+        "military operation, defense policy, armed forces, military base, warfare, tactical, "
+        "national security, defense budget, military alliance, peace treaty"),
+    
     TopicDefinition("Crime & Justice",
-        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, corruption"),
+        "crime, justice, court, police, arrest, trial, prison, law enforcement, murder, fraud, "
+        "corruption, investigation, detective, prosecutor, judge, verdict, sentence, victim, "
+        "witness, evidence, lawsuit, legal, attorney, scandal, bribery, theft, robbery, "
+        "criminal, felony, misdemeanor, prosecution, defense attorney, courtroom, law, "
+        "legal system, judicial, criminal justice, parole, probation, conviction"),
+    
     TopicDefinition("Business",
-        "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, investment, IPO"),
+        "business, company, corporation, merger, acquisition, CEO, stocks, revenue, profit, "
+        "investment, IPO, earnings, quarterly report, shareholders, board, management, strategy, "
+        "market cap, valuation, startup, venture capital, funding, partnership, contract, deal, "
+        "entrepreneur, industry, commerce, trade, supply chain, logistics, retail business, "
+        "corporate, enterprise, business news, financial results, stock market, investors"),
+    
     TopicDefinition("International Relations",
-        "diplomacy, foreign policy, United Nations, sanctions, treaty, summit, ambassador, bilateral, geopolitics"),
+        "diplomacy, foreign policy, United Nations, sanctions, treaty, summit, ambassador, "
+        "bilateral, geopolitics, international, embassy, consulate, trade agreement, alliance, "
+        "multilateral, cooperation, negotiation, delegation, state visit, global relations, "
+        "foreign minister, international law, diplomatic relations, cross-border, "
+        "international organization, global politics, world affairs, interstate"),
+    
     TopicDefinition("Social Issues",
-        "immigration, inequality, human rights, poverty, education, housing, discrimination, protests, social policy"),
+        "immigration, inequality, human rights, poverty, education, housing, discrimination, "
+        "protests, social policy, welfare, unemployment benefits, healthcare access, gender, "
+        "LGBTQ, racial justice, civil rights, activism, demonstration, reform, social welfare, "
+        "social justice, minority rights, equal opportunity, social movement, community, "
+        "marginalized, disadvantaged, social support, public services, societal issues"),
+    
     TopicDefinition("Energy",
-        "energy, oil, gas, nuclear, electricity, power grid, renewables, coal, fuel, pipeline"),
+        "energy, oil, gas, nuclear, electricity, power grid, renewables, coal, fuel, pipeline, "
+        "petroleum, natural gas, LNG, refinery, power plant, energy crisis, consumption, "
+        "distribution, transmission, utility, blackouts, energy security, OPEC, "
+        "energy policy, energy market, fuel prices, energy production, power generation, "
+        "energy infrastructure, alternative energy, energy transition, sustainable energy"),
 ]
 
 TOPIC_LABELS: list[str] = [t.label for t in TOPICS]
@@ -88,14 +155,10 @@ TOPIC_DESCRIPTORS: list[str] = [t.descriptor for t in TOPICS]
 def _build_input_text(article: ArticleInput, body_char_limit: int = 512) -> str:
     """
     Concatenate title + truncated body.
-
-    Title is weighted more heavily by repeating it — the embedding model
-    doesn't have an explicit attention bias mechanism, so duplication is the
-    simplest way to boost title signal without fine-tuning.
+    Title is repeated twice to give it ~2x weight in the embedding.
     """
     title = article.title.strip()
     body_snippet = article.body.strip()[:body_char_limit]
-    # title repeated twice → ~2x weight in the embedding
     return f"{title}. {title}. {body_snippet}"
 
 
@@ -110,14 +173,17 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
     Loaded once as a singleton — SentenceTransformer and topic embeddings
     are expensive to initialise and must not be recreated per article.
 
-    Usage:
-        classifier = TopicClassifierAnalyzer()   # call once at app startup
-        result = await classifier.analyze(article)
+    Classification tiers:
+        1. Primary threshold (default 0.25): confident multi-label selection.
+        2. Fallback threshold (default 0.15): if nothing clears primary,
+           always assign the single best-matching topic. Prevents articles
+           from being left with an empty topics array — an empty array is
+           worse than a slightly uncertain label for filtering and insights.
 
     Returns dict keys:
-        topics          list[str]   e.g. ["Politics", "International Relations"]
-        topic_scores    dict        e.g. {"Politics": 0.61, "Economy": 0.31, ...}
-        primary_topic   str         highest-scoring label (convenience field)
+        topics          list[str]   e.g. ["Crime & Justice", "Culture"]
+        topic_scores    dict        e.g. {"Politics": 0.18, "Crime & Justice": 0.31, ...}
+        primary_topic   str         highest-scoring label
     """
 
     MODEL_NAME: ClassVar[str] = "all-MiniLM-L6-v2"
@@ -138,16 +204,10 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
     # ------------------------------------------------------------------
 
     def _embed_topics(self) -> np.ndarray:
-        """
-        Returns a (num_topics, embedding_dim) numpy array.
-        Each row is the L2-normalised embedding of one topic descriptor.
-        Normalisation is critical — cosine_similarity on unit vectors is
-        just a dot product, which is fast and numerically stable.
-        """
         embeddings: np.ndarray = self._model.encode(
             TOPIC_DESCRIPTORS,
-            normalize_embeddings=True,   # L2-normalise in-place
-            convert_to_numpy=True,       # explicit — avoids Tensor return path
+            normalize_embeddings=True,
+            convert_to_numpy=True,
             show_progress_bar=False,
             batch_size=len(TOPIC_DESCRIPTORS),
         )
@@ -162,67 +222,79 @@ class TopicClassifierAnalyzer(BaseAnalyzer):
         embedding: np.ndarray = self._model.encode(
             text,
             normalize_embeddings=True,
-            convert_to_numpy=True,       # explicit — avoids Tensor return path
+            convert_to_numpy=True,
             show_progress_bar=False,
         )
         return embedding  # shape: (384,)
 
     def _classify(self, article_embedding: np.ndarray) -> tuple[list[str], dict[str, float]]:
         """
-        Core classification logic.
+        Two-tier classification:
 
-        Returns:
-            assigned_labels  — ordered by score descending
-            all_scores       — score for every topic (for API transparency)
+        Tier 1 — primary_threshold (0.25):
+            Standard multi-label path. Assigns all labels within drop_margin
+            of the top score, up to max_labels.
+
+        Tier 2 — fallback_threshold (0.15):
+            If nothing clears primary_threshold, assign only the single
+            best-matching topic — as long as it clears the fallback floor.
+            This prevents celebrity/niche articles from getting topics=[].
+
+        Below fallback_threshold: genuinely ambiguous (boilerplate, ads,
+        non-article pages). Returns [] intentionally.
         """
-        # cosine_similarity expects 2D arrays
         scores: np.ndarray = cosine_similarity(
             article_embedding.reshape(1, -1),
             self._topic_embeddings,
-        )[0]  # shape: (num_topics,)
+        )[0]
 
-        # Build full score dict (rounded for readability)
         all_scores: dict[str, float] = {
             label: round(float(score), 4)
             for label, score in zip(TOPIC_LABELS, scores)
         }
 
-        top_score = float(scores.max())
+        top_idx: int = int(scores.argmax())
+        top_score: float = float(scores[top_idx])
+        top_label: str = TOPIC_LABELS[top_idx]
 
-        if top_score < self._settings.primary_threshold:
-            # No topic confident enough - return empty rather than noise
-            logger.debug(
-                "No topic above primary threshold (%.3f < %.3f)",
-                top_score,
-                self._settings.primary_threshold,
+        # --- Tier 1: confident multi-label path ---
+        if top_score >= self._settings.primary_threshold:
+            effective_floor = max(
+                self._settings.secondary_threshold,
+                top_score - self._settings.drop_margin,
             )
-            return [], all_scores
-
-        # Multi-label selection:
-        #   - score >= secondary threshold
-        #   - score >= top_score - drop_margin   (stays close to the best)
-        effective_floor = max(
-            self._settings.secondary_threshold,
-            top_score - self._settings.drop_margin,
-        )
-
-        ranked = sorted(
-            zip(TOPIC_LABELS, scores),
-            key=lambda x: x[1],
-            reverse=True,
-        )
-
-        assigned_labels: list[str] = []
-        for label, score in ranked:
-            if len(assigned_labels) >= self._settings.max_labels:
-                break
-            if score >= effective_floor:
-                # Primary label must exceed the primary threshold.
-                if not assigned_labels and score < self._settings.primary_threshold:
+            ranked = sorted(
+                zip(TOPIC_LABELS, scores),
+                key=lambda x: x[1],
+                reverse=True,
+            )
+            assigned_labels: list[str] = []
+            for label, score in ranked:
+                if len(assigned_labels) >= self._settings.max_labels:
                     break
-                assigned_labels.append(label)
+                if score >= effective_floor:
+                    assigned_labels.append(label)
 
-        return assigned_labels, all_scores
+            logger.debug(
+                "Tier-1 classification: top=%s (%.3f), assigned=%s",
+                top_label, top_score, assigned_labels,
+            )
+            return assigned_labels, all_scores
+
+        # --- Tier 2: fallback — best single topic ---
+        if top_score >= self._settings.fallback_threshold:
+            logger.debug(
+                "Tier-2 fallback: top=%s (%.3f < primary=%.3f), assigning single best",
+                top_label, top_score, self._settings.primary_threshold,
+            )
+            return [top_label], all_scores
+
+        # --- Below all thresholds: genuinely unclassifiable ---
+        logger.debug(
+            "No topic assigned: top score %.3f below fallback threshold %.3f",
+            top_score, self._settings.fallback_threshold,
+        )
+        return [], all_scores
 
     async def analyze(self, article: ArticleInput) -> dict:
         """

@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 SUMMARIZER_SYSTEM_PROMPT = (
     "You are a professional news editor. Generate a concise 1-3 sentence summary "
-    "of the article. Be factual and neutral. Do not add commentary or analysis. "
+    "of the article in English. Be factual and neutral. Do not add commentary or analysis. "
     "Preserve the original meaning and key facts."
 )
 

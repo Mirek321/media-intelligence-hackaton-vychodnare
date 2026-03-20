@@ -37,6 +37,13 @@ _CACHE_LOCK = threading.Lock()
 _CACHE_CONN: sqlite3.Connection | None = None
 
 
+def _is_unchanged_translation(source_text: str, translated_text: str, source_language: str) -> bool:
+    """Treat unchanged non-English output as a stale or failed translation."""
+    if source_language.strip().lower() == "english":
+        return False
+    return source_text.strip() == translated_text.strip()
+
+
 def _get_cache_connection() -> sqlite3.Connection:
     global _CACHE_CONN
     if _CACHE_CONN is not None:
@@ -86,6 +93,9 @@ def _cache_get_many(texts: list[str], source_language: str) -> dict[int, str]:
     for cache_key_value, translated_text in rows:
         idx = keys_to_index.get(cache_key_value)
         if idx is not None:
+            source_text = texts[idx]
+            if _is_unchanged_translation(source_text, translated_text, source_language):
+                continue
             found[idx] = translated_text
     return found
 
@@ -94,7 +104,14 @@ def _cache_set_many(pairs: list[tuple[str, str]], source_language: str) -> None:
     if not pairs:
         return
 
-    rows = [(_cache_key(text, source_language), translated, time.time()) for text, translated in pairs]
+    rows = [
+        (_cache_key(text, source_language), translated, time.time())
+        for text, translated in pairs
+        if not _is_unchanged_translation(text, translated, source_language)
+    ]
+    if not rows:
+        return
+
     with _CACHE_LOCK:
         conn = _get_cache_connection()
         conn.executemany(
@@ -294,7 +311,10 @@ def translate_batch(texts: list[str], source_language: str = "Czech") -> list[st
 
     cache_writes: list[tuple[str, str]] = []
     for idx, original_text, translated in zip(pending_positions, pending_texts, translations):
-        final_text = translated if translated else original_text
+        if translated and not _is_unchanged_translation(original_text, translated, source_language):
+            final_text = translated
+        else:
+            final_text = original_text
         result[idx] = final_text
         cache_writes.append((original_text, final_text))
 
