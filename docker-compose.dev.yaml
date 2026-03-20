@@ -10,7 +10,7 @@ services:
     environment:
       APP_PORT: ${APP_PORT:-8000}
       MONGO_URI: ${MONGO_URI:-mongodb://db:27017}
-      MONGO_DB_NAME: ${MONGO_DB_NAME:-media_intelligence}
+      MONGO_DB_NAME: ${MONGO_DB:-media_intelligence}
     command: >
       /app/.venv/bin/uvicorn src.api:app
       --host 0.0.0.0
