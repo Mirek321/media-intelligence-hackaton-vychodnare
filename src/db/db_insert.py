@@ -29,11 +29,13 @@ def save_feed(feed: dict) -> dict:
             "author":         raw.get("author", ""),
             "published_date": raw.get("published_date", ""),
             "feed_title":     feed_title,
+            "language":       raw.get("language", ""),
+            "country":        raw.get("country", ""),
         }
 
-        for optional in ("source_lang", "country"):
-            if optional in raw:
-                doc[optional] = raw[optional]
+        # for optional in ("source_lang", "country"):
+        #     if optional in raw:
+        #         doc[optional] = raw[optional]
 
         ops.append(
             UpdateOne(
