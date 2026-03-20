@@ -32,8 +32,8 @@ def create_article_collection(db):
     except Exception as e:
         print(e)
     
-    db.command("colMod", "article", validator=article_validator)
+    db.command("collMod", "article", validator=article_validator)
 
 
 if __name__ == "__main__":
-    get_db()
+    create_article_collection(get_db())

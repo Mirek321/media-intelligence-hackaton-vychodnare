@@ -14,7 +14,7 @@ article_validator={
             "country":      {"bsonType": "string"},
             
             
-            "vector":      {"bsonType": "array", "items":{"bsonType": "float"}},
+            "vector":      {"bsonType": "array", "items":{"bsonType": "double"}},
             "enrichment":  {
                 "bsonType": "object",
                 "properties":   {
