@@ -1,7 +1,7 @@
 from pymongo.errors import ConnectionFailure
 import os
 from dotenv import load_dotenv
-from scheme.scheme import article_validator
+from .scheme.scheme import article_validator
 from pymongo import MongoClient, ASCENDING, DESCENDING, TEXT
 from dotenv import load_dotenv
 import os

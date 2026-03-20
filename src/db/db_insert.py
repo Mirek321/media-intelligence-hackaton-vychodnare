@@ -1,7 +1,8 @@
 from pymongo import MongoClient
 from pymongo.errors import BulkWriteError
 from pymongo import UpdateOne
-from db import get_db
+
+from .db import get_db
 
 
 def save_feed(feed: dict) -> dict:
