@@ -1,22 +1,40 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict
 
-from .translator import translate_to_english
+from .translator import translate_batch
+from src.scraper.links import ALL_LINKS
 
 NEWLINES_RE = re.compile(r'[\n\r\t]+')
 SPACES_RE = re.compile(r'\s+')
 
-TRANSLATION_WORKERS = 2
+TRANSLATION_WORKERS = max(1, int(os.getenv("TRANSLATION_WORKERS", "2")))
 
-FEED_LANGUAGES: dict[str, str] = {
+COUNTRY_TO_LANGUAGE: dict[str, str] = {
+    "DE": "German",
+    "GERMANY": "German",
+    "CZ": "Czech",
+    "CZECHIA": "Czech",
+    "CZECH REPUBLIC": "Czech",
+}
+
+FEED_TITLE_LANGUAGES: dict[str, str] = {
     "DER SPIEGEL - Schlagzeilen": "German",
     "ČT24 — Výběr redakce": "Czech",
 }
+
+FEED_URL_LANGUAGES: dict[str, str] = {}
+for item in ALL_LINKS:
+    feed_url = item.get("link", "").strip()
+    country = item.get("country", "").strip().upper()
+    language = COUNTRY_TO_LANGUAGE.get(country)
+    if feed_url and language:
+        FEED_URL_LANGUAGES[feed_url] = language
 
 
 class ArticleFormatter:
@@ -88,19 +106,24 @@ class ArticleFormatter:
 
     @staticmethod
     def _translate_article(article: Dict[str, Any], lang: str) -> Dict[str, Any]:
-        article["title"] = translate_to_english(article["title"], lang)
-        article["text"] = translate_to_english(article["text"], lang)
+        """Translate title and text in one batch API call."""
+        texts = [article.get("title", ""), article.get("text", "")]
+        translated = translate_batch(texts, lang)
+        article["title"] = translated[0]
+        article["text"] = translated[1]
         return article
 
     def _translate_feed(self, feed: Dict[str, Any]) -> Dict[str, Any]:
-        lang = FEED_LANGUAGES.get(feed["feed_title"])
+        lang = FEED_URL_LANGUAGES.get(feed.get("feed_url", ""))
+        if not lang:
+            lang = FEED_TITLE_LANGUAGES.get(feed.get("feed_title", ""))
         if not lang:
             return feed
 
         articles = feed["articles"]
         translated: list[Dict[str, Any] | None] = [None] * len(articles)
 
-        with ThreadPoolExecutor(max_workers=TRANSLATION_WORKERS) as executor:
+        with ThreadPoolExecutor(max_workers=min(TRANSLATION_WORKERS, max(1, len(articles)))) as executor:
             future_to_index = {
                 executor.submit(self._translate_article, article, lang): i
                 for i, article in enumerate(articles)
@@ -116,3 +139,10 @@ class ArticleFormatter:
             print(feed["feed_title"])
             self._translate_feed(feed)
         return feeds
+
+
+def format_one_feed(raw_feed: Dict[str, Any]) -> Dict[str, Any]:
+    """Format exactly one feed to avoid accidental list slicing patterns."""
+    formatter = ArticleFormatter([])
+    feed = formatter._clean([raw_feed])[0]
+    return formatter._translate_feed(feed)

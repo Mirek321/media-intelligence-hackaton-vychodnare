@@ -87,13 +87,21 @@ class BaseScraper(ABC):
 	def _flatten_urls(urls: Sequence[UrlGroup]) -> list[str]:
 		"""Flatten URL groups while preserving order.
 
-		Accepts groups as either ``dict[source_name, url]`` or ``list[url]``.
+		Accepts groups as either ``dict[source_name, url]``, ``list[url]``,
+		or metadata dicts containing a ``link`` key.
 		"""
 		flattened: list[str] = []
 		for group in urls:
 			if isinstance(group, str):
 				raise TypeError("Expected URL group, got a plain string value.")
 			if isinstance(group, dict):
+				# New format: {"country": "DE", "name": "...", "link": "..."}
+				link_value = group.get("link")
+				if isinstance(link_value, str):
+					flattened.append(link_value)
+					continue
+
+				# Backward-compatible format: {"source_name": "https://..."}
 				flattened.extend(BaseScraper._ensure_str_urls(group.values()))
 				continue
 			if isinstance(group, list):

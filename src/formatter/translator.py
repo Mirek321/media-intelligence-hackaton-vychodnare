@@ -1,7 +1,13 @@
 import os
+import json
+import hashlib
+import random
+import sqlite3
 import sys
+import threading
 import time
 import requests
+from email.utils import parsedate_to_datetime
 from dotenv import load_dotenv
 
 # Load API key
@@ -16,6 +22,116 @@ MODEL_NAME = "deepseek-v3.2"
 MAX_RETRIES = 5
 INITIAL_BACKOFF = 5.0   # seconds before first retry
 BACKOFF_MULTIPLIER = 2.0
+MAX_CONCURRENT_REQUESTS = max(1, int(os.getenv("TRANSLATOR_MAX_CONCURRENCY", "1")))
+MIN_REQUEST_INTERVAL_SECONDS = max(0.0, float(os.getenv("TRANSLATOR_MIN_INTERVAL_SECONDS", "1.2")))
+REQUEST_JITTER_SECONDS = max(0.0, float(os.getenv("TRANSLATOR_JITTER_SECONDS", "0.3")))
+TRANSLATION_CACHE_PATH = os.getenv("TRANSLATION_CACHE_PATH", "data/translation_cache.sqlite")
+
+_REQUEST_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+_RATE_LIMIT_LOCK = threading.Lock()
+_NEXT_ALLOWED_TS = 0.0
+_CACHE_LOCK = threading.Lock()
+_CACHE_CONN: sqlite3.Connection | None = None
+
+
+def _get_cache_connection() -> sqlite3.Connection:
+    global _CACHE_CONN
+    if _CACHE_CONN is not None:
+        return _CACHE_CONN
+
+    cache_dir = os.path.dirname(TRANSLATION_CACHE_PATH)
+    if cache_dir:
+        os.makedirs(cache_dir, exist_ok=True)
+
+    conn = sqlite3.connect(TRANSLATION_CACHE_PATH, check_same_thread=False, timeout=30)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS translation_cache (
+            cache_key TEXT PRIMARY KEY,
+            translated_text TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    _CACHE_CONN = conn
+    return conn
+
+
+def _cache_key(text: str, source_language: str) -> str:
+    content = f"{source_language}\0{text}".encode("utf-8")
+    return hashlib.sha256(content).hexdigest()
+
+
+def _cache_get_many(texts: list[str], source_language: str) -> dict[int, str]:
+    if not texts:
+        return {}
+
+    keys_to_index = {
+        _cache_key(text, source_language): idx
+        for idx, text in enumerate(texts)
+    }
+
+    placeholders = ",".join("?" for _ in keys_to_index)
+    query = f"SELECT cache_key, translated_text FROM translation_cache WHERE cache_key IN ({placeholders})"
+
+    with _CACHE_LOCK:
+        conn = _get_cache_connection()
+        rows = conn.execute(query, list(keys_to_index.keys())).fetchall()
+
+    found: dict[int, str] = {}
+    for cache_key_value, translated_text in rows:
+        idx = keys_to_index.get(cache_key_value)
+        if idx is not None:
+            found[idx] = translated_text
+    return found
+
+
+def _cache_set_many(pairs: list[tuple[str, str]], source_language: str) -> None:
+    if not pairs:
+        return
+
+    rows = [(_cache_key(text, source_language), translated, time.time()) for text, translated in pairs]
+    with _CACHE_LOCK:
+        conn = _get_cache_connection()
+        conn.executemany(
+            "INSERT OR REPLACE INTO translation_cache (cache_key, translated_text, created_at) VALUES (?, ?, ?)",
+            rows,
+        )
+        conn.commit()
+
+
+def _throttle_before_request() -> None:
+    """Throttle outgoing requests to fit free-tier rate limits."""
+    global _NEXT_ALLOWED_TS
+
+    with _RATE_LIMIT_LOCK:
+        now = time.monotonic()
+        wait_seconds = max(0.0, _NEXT_ALLOWED_TS - now)
+        jitter = random.uniform(0.0, REQUEST_JITTER_SECONDS)
+        _NEXT_ALLOWED_TS = max(_NEXT_ALLOWED_TS, now) + MIN_REQUEST_INTERVAL_SECONDS + jitter
+
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
+
+
+def _retry_delay_from_response(response: requests.Response | None, default_backoff: float) -> float:
+    if response is None:
+        return default_backoff
+
+    retry_after = response.headers.get("Retry-After", "").strip()
+    if not retry_after:
+        return default_backoff
+
+    if retry_after.isdigit():
+        return max(default_backoff, float(retry_after))
+
+    try:
+        dt = parsedate_to_datetime(retry_after)
+        delay = dt.timestamp() - time.time()
+        return max(default_backoff, delay)
+    except Exception:
+        return default_backoff
 
 
 def simple_query(prompt: str, system_prompt: str) -> str:
@@ -31,18 +147,20 @@ def simple_query(prompt: str, system_prompt: str) -> str:
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 3000,
+        "max_tokens": 30000,
     }
 
     backoff = INITIAL_BACKOFF
     for attempt in range(1, MAX_RETRIES + 1):
         try:
-            response = requests.post(
-                f"{API_BASE_URL}/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=60,
-            )
+            with _REQUEST_SEMAPHORE:
+                _throttle_before_request()
+                response = requests.post(
+                    f"{API_BASE_URL}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=60,
+                )
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"].strip()
 
@@ -61,8 +179,9 @@ def simple_query(prompt: str, system_prompt: str) -> str:
                 if attempt == MAX_RETRIES:
                     print(f"API Error after {MAX_RETRIES} retries (rate limited): {e}", file=sys.stderr)
                     return ""
-                print(f"[translator] Rate limited (429), retrying in {backoff:.0f}s...", file=sys.stderr)
-                time.sleep(backoff)
+                delay = _retry_delay_from_response(e.response, backoff)
+                print(f"[translator] Rate limited (429), retrying in {delay:.1f}s...", file=sys.stderr)
+                time.sleep(delay)
                 backoff *= BACKOFF_MULTIPLIER
             else:
                 print(f"API Error: {e}", file=sys.stderr)
@@ -79,18 +198,93 @@ def translate_to_english(text: str, source_language: str = "Czech") -> str:
     """Translate news content to English with professional guidelines."""
     if not text or not text.strip():
         return ""
+    return translate_batch([text], source_language)[0]
+
+
+def translate_batch(texts: list[str], source_language: str = "Czech") -> list[str]:
+    """Batch translate multiple texts in one API call for efficiency.
+    
+    Args:
+        texts: List of text strings to translate
+        source_language: Source language name
+        
+    Returns:
+        List of translated texts (empty strings for empty inputs)
+    """
+    if not texts:
+        return []
+
+    # Filter out empty texts but remember their indices.
+    indexed_texts = [(i, text) for i, text in enumerate(texts) if text and text.strip()]
+
+    if not indexed_texts:
+        return [""] * len(texts)
+
+    result = [""] * len(texts)
+    indexed_payload = [text for _, text in indexed_texts]
+
+    # Load cached translations first and only call LLM for missing texts.
+    cached = _cache_get_many(indexed_payload, source_language)
+    pending_positions: list[int] = []
+    pending_texts: list[str] = []
+
+    for local_idx, (original_idx, text) in enumerate(indexed_texts):
+        cached_translation = cached.get(local_idx)
+        if cached_translation is not None:
+            result[original_idx] = cached_translation
+            continue
+        pending_positions.append(original_idx)
+        pending_texts.append(text)
+
+    if not pending_texts:
+        return result
+
+    text_block = "\n\n---\n\n".join(pending_texts)
 
     system_prompt = """You are a professional news translator specializing in media content.
 
-    Task: Translate the following {source_language} news text to English.
+    Task: Translate the following {source_language} news texts to English.
 
     Guidelines:
     - Preserve the original meaning, tone, and factual accuracy
     - Keep proper nouns (names, companies, locations) unchanged
     - Maintain journalistic style and neutrality
     - Do not add interpretations or summaries – translate only
-    - If uncertain about a term, keep the original in parentheses""".format(
+    - If uncertain about a term, keep the original in parentheses
+
+    IMPORTANT: Return only a strict JSON array of strings.
+    The array length must equal the number of input texts and preserve input order.
+    Do not return markdown or commentary.""".format(
         source_language=source_language
     )
 
-    return simple_query(f"News text to translate:\n\n{text}", system_prompt)
+    batch_response = simple_query(f"Texts to translate:\n\n{text_block}", system_prompt)
+
+    if not batch_response:
+        # Do not destroy content on API failure; keep originals for pending items.
+        for idx, original_text in zip(pending_positions, pending_texts):
+            result[idx] = original_text
+        return result
+
+    translations: list[str] = []
+    try:
+        parsed = json.loads(batch_response)
+        if isinstance(parsed, list):
+            translations = [str(item).strip() for item in parsed]
+    except json.JSONDecodeError:
+        # Fallback parser for occasional separator-based responses.
+        translations = [part.strip() for part in batch_response.split("\n\n---\n\n")]
+
+    if len(translations) != len(pending_texts):
+        for idx, original_text in zip(pending_positions, pending_texts):
+            result[idx] = original_text
+        return result
+
+    cache_writes: list[tuple[str, str]] = []
+    for idx, original_text, translated in zip(pending_positions, pending_texts, translations):
+        final_text = translated if translated else original_text
+        result[idx] = final_text
+        cache_writes.append((original_text, final_text))
+
+    _cache_set_many(cache_writes, source_language)
+    return result
