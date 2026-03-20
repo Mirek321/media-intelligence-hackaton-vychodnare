@@ -26,6 +26,10 @@ class AppSettings(BaseSettings):
 def get_app_settings() -> AppSettings:
     return AppSettings()
 
+def get_settings() -> AppSettings:
+    """Alias for get_app_settings to simplify imports."""
+    return get_app_settings()
+
 
 class MongoSettings(BaseSettings):
     uri: str = "mongodb://localhost:27017"
