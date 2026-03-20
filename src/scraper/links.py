@@ -1,6 +1,5 @@
 from typing import Dict, List
 
-
 DE: Dict[str, str] = {
     "Der Spiegel": "https://www.spiegel.de/schlagzeilen/index.rss",
 }
