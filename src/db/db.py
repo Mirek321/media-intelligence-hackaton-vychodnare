@@ -1,38 +1,37 @@
 from pymongo.errors import ConnectionFailure
-import os
-from dotenv import load_dotenv
+from pymongo import MongoClient
 from .scheme.scheme import article_validator
-from pymongo import MongoClient, ASCENDING, DESCENDING, TEXT
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
+from src.config import get_mongo_settings
 
 _client = None
+
 
 def get_db():
     global _client
     if _client is None:
+        s = get_mongo_settings()
         _client = MongoClient(
-            os.environ["MONGO_URI"],
-            serverSelectionTimeoutMS=os.environ["MONGO_SERVER_SELECTION_TIMEOUT_MS"],
-            maxPoolSize=50,          # tune for your pipeline concurrency
+            s.uri,
+            serverSelectionTimeoutMS=s.server_selection_timeout_ms,
+            connectTimeoutMS=s.connect_timeout_ms,
+            maxPoolSize=50,
         )
         try:
             _client.admin.command("ping")
             print("Connected to MongoDB Atlas")
         except ConnectionFailure as e:
             raise RuntimeError(f"Could not connect to MongoDB: {e}")
-    return _client[os.environ["MONGO_DB"]]
+    return _client[get_mongo_settings().db]
 
 
 def create_article_collection(db):
+    s = get_mongo_settings()
     try:
-        db.create_collection("article")
+        db.create_collection(s.articles_collection)
     except Exception as e:
         print(e)
-    
-    db.command("collMod", "article", validator=article_validator)
+
+    db.command("collMod", s.articles_collection, validator=article_validator)
 
 
 if __name__ == "__main__":

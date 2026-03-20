@@ -1,36 +1,15 @@
-from pymongo import MongoClient
-from pymongo.errors import BulkWriteError
 from pymongo import UpdateOne
+from pymongo.errors import BulkWriteError
 
 from .db import get_db
+from src.config import get_mongo_settings
 
 
 def save_feed(feed: dict) -> dict:
     """
-    Spracuje feed dict a uloží články do kolekcie 'article'.
-
-    Vstupný feed má štruktúru:
-    {
-        "feed_url": "...",
-        "feed_title": "...",
-        "articles": [
-            {
-                "url": "...",
-                "title": "...",
-                "text": "...",
-                "author": "...",
-                "published_date": "...",
-                "scrape_success": True,
-                "error": None
-            },
-            ...
-        ]
-    }
-
-    Vráti dict so štatistikami: {"inserted": int, "updated": int, "skipped": int, "errors": list}
+    Spracuje feed dict a uloží články do kolekcie definovanej v nastaveniach.
     """
-    db = get_db()
-    collection = db["article"]
+    collection = get_db()[get_mongo_settings().articles_collection]
 
     feed_title = feed.get("feed_title", "")
     articles = feed.get("articles", [])
@@ -39,12 +18,10 @@ def save_feed(feed: dict) -> dict:
 
     ops = []
     for raw in articles:
-        # Preskočiť neúspešne scrapnuté články
         if not raw.get("scrape_success", False):
             stats["skipped"] += 1
             continue
 
-        # Namapovať na schému kolekcie
         doc = {
             "url":            raw["url"],
             "title":          raw["title"],
@@ -54,12 +31,10 @@ def save_feed(feed: dict) -> dict:
             "feed_title":     feed_title,
         }
 
-        # Voliteľné polia – pridať len ak existujú v raw
         for optional in ("source_lang", "country"):
             if optional in raw:
                 doc[optional] = raw[optional]
 
-        # Upsert podľa URL (prirodzený unikátny kľúč článku)
         ops.append(
             UpdateOne(
                 {"url": doc["url"]},
@@ -76,7 +51,6 @@ def save_feed(feed: dict) -> dict:
         stats["inserted"] = result.upserted_count
         stats["updated"]  = result.modified_count
     except BulkWriteError as e:
-        # Čiastočný úspech – zaznamenať chyby, ale neprerušiť pipeline
         stats["inserted"] = e.details.get("nInserted", 0)
         stats["updated"]  = e.details.get("nModified", 0)
         stats["errors"]   = [
