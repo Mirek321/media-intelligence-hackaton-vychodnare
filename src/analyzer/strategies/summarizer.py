@@ -1,75 +1,34 @@
 """
 SummarizerAnalyzer
-------------------
-Abstractive summarization of news articles using Azure OpenAI GPT-4.
-
+Abstractive summarization of news articles using DeepSeek via translator.py
 Strategy:
-  1. At startup, load SummarizerSettings once (configured max_summary_tokens, style)
-  2. Per article, build a system + user prompt pair emphasizing title and body
-  3. Call Azure OpenAI LLM with temperature 0.3 (factual, low creativity)
-  4. Return concise 1-3 sentence summary + token count
-
-Model: Azure OpenAI GPT-4.1
-  - Handles multilingual content (Czech, German, English, etc.)
-  - 16,384 max completion tokens available; we request bounded by summary_tokens setting
-  - Configured via LLMSettings — no model downloads needed
-
-Why LLM over extractive methods:
-  - Abstractive summaries enable insights generation (assignment requirement)
-  - GPT-4 adds context awareness (e.g., sarcasm, political nuance) that extractive methods miss
-  - Handles multilingual content robustly (Czech/German articles in scope)
-  - Already configured in settings; leverages existing infrastructure
-  - Trade-off: slower than extractive (GPU not required), higher cost, but better quality
-
-Temperature choice (0.3):
-  - 0.3 is factual and repetitive (suitable for news summaries)
-  - Avoids hallucinations and creative rewrites of facts
-  - Keeps summaries grounded in article content
+- Reuse simple_query() from src.formatter.translator (no Azure OpenAI dependency)
+- Generate summary in CZECH language
+- Keep same output format: summary, summary_length
+- Handles multilingual content (CZ, SK, DE, EN) automatically
 """
-
 from __future__ import annotations
-
 import logging
-from typing import ClassVar
-
-from openai.types.chat import (
-    ChatCompletionDeveloperMessageParam,
-    ChatCompletionSystemMessageParam,
-    ChatCompletionUserMessageParam,
-)
-
+from typing import Dict, Any
 from src.analyzer.base import ArticleInput, BaseAnalyzer
-from src.config import SummarizerSettings, get_summarizer_settings
-from src.llm.client import LLMConfigError, llm_call
 
 logger = logging.getLogger(__name__)
 
-
 SUMMARIZER_SYSTEM_PROMPT = (
     "You are a professional news editor. Generate a concise 1-3 sentence summary "
-    "of the article in English. Be factual and neutral. Do not add commentary or analysis. "
-    "Preserve the original meaning and key facts."
+    "of the article in CZECH language. Be factual and neutral. Do not add commentary or analysis. "
+    "Preserve the original meaning and key facts. "
+    "IMPORTANT: Output ONLY the summary text, no JSON, no markdown, no extra commentary."
 )
 
 MAX_BODY_CHARS = 1500
 
 
-def _build_summary_prompt(
-    article: ArticleInput,
-) -> list[
-    ChatCompletionSystemMessageParam
-    | ChatCompletionUserMessageParam
-    | ChatCompletionDeveloperMessageParam
-]:
+def _build_summary_prompt(article: ArticleInput) -> str:
     """
-    Construct LLM message pair for summarization.
-
-    Title is included twice (at start and in context) to weight it higher,
-    following the same rationale as SentimentAnalyzer: news titles carry the
-    strongest signal and are carefully crafted by editors.
-
-    Body is truncated to MAX_BODY_CHARS to keep tokens manageable and focus
-    on the most important information (usually early in the article).
+    Construct user prompt for summarization.
+    Title is weighted higher as it carries the strongest signal.
+    Body is truncated to MAX_BODY_CHARS to keep tokens manageable.
     """
     title = article.title.strip()
     body = article.body.strip()
@@ -79,68 +38,66 @@ def _build_summary_prompt(
 
     body_truncated = body[:MAX_BODY_CHARS] if body else "(No body)"
 
-    user_content = f"""Title: {title}
+    # ZJEDNODUŠENÉ - žiadny language parameter
+    user_content = f"""TITLE: {title}
 
-Article:
-{body_truncated}"""
+ARTICLE:
+{body_truncated}
 
-    return [
-        ChatCompletionSystemMessageParam(role="system", content=SUMMARIZER_SYSTEM_PROMPT),
-        ChatCompletionUserMessageParam(role="user", content=user_content),
-    ]
+Generate a concise 1-3 sentence summary in CZECH language."""
+    
+    return user_content
 
 
 def _count_tokens(text: str) -> int:
     """
     Approximate token count for a string.
-
-    Uses a simple heuristic: ~1 token per 4 characters on average for English/Latin scripts.
-    Exact count would require Azure OpenAI tokenizer (not available in base SDK).
-    This approximation is good enough for logging and stats.
+    Uses a simple heuristic: ~1 token per 4 characters on average.
     """
     return max(1, len(text) // 4)
 
 
 class SummarizerAnalyzer(BaseAnalyzer):
     """
-    Abstractive summarizer returning 1-3 sentence summaries via LLM.
-
-    Instantiate once at app startup. Settings should be passed in or loaded from config.
-
+    Abstractive summarizer returning 1-3 sentence summaries via DeepSeek.
+    
     Pipeline output keys:
-        summary         str    concise 1-3 sentence summary of the article
+        summary         str    concise 1-3 sentence summary in Czech
         summary_length  int    approximate token count of the summary
-                               (used for logging and stats, not exact)
     """
 
-    def __init__(self, settings: SummarizerSettings | None = None) -> None:
-        """Load summarizer settings used for downstream LLM calls."""
-        self._settings = settings or get_summarizer_settings()
-        logger.info(
-            "SummarizerAnalyzer ready (max_tokens=%d, style=%s)",
-            self._settings.max_summary_tokens,
-            self._settings.summary_style,
-        )
+    def __init__(self) -> None:
+        """No settings needed - uses translator.py configuration."""
+        logger.info("SummarizerAnalyzer ready (DeepSeek via translator.py)")
 
-    async def analyze(self, article: ArticleInput) -> dict:
+    async def analyze(self, article: ArticleInput) -> Dict[str, Any]:
         """
-        Generate an abstractive summary of the article using LLM.
-
+        Generate an abstractive summary of the article using DeepSeek.
+        
         Returns partial enrichment dict merged by AnalysisPipeline.
-        On any error (LLM unavailable, timeout, etc.), logs and returns empty dict.
-        Pipeline is fail-open: strategy failures do not crash the pipeline.
+        On any error, logs and returns empty dict (fail-open).
         """
         try:
-            messages = _build_summary_prompt(article)
+            # Import z formatter/translator.py
+            from src.formatter.translator import simple_query
+            
+            user_prompt = _build_summary_prompt(article)
+            
+            summary_text = simple_query(
+                prompt=user_prompt,
+                system_prompt=SUMMARIZER_SYSTEM_PROMPT
+            )
 
-            summary_text = llm_call(messages)
-
-            if not summary_text:
+            if not summary_text or not summary_text.strip():
                 logger.warning(
                     "SummarizerAnalyzer received empty response for '%s'",
                     article.title[:60],
                 )
                 return {}
+
+            # Clean up potential markdown or extra whitespace
+            summary_text = summary_text.strip()
+            summary_text = summary_text.replace("```", "").replace("json", "").strip()
 
             summary_length = _count_tokens(summary_text)
 
@@ -156,14 +113,9 @@ class SummarizerAnalyzer(BaseAnalyzer):
                 "summary_length": summary_length,
             }
 
-        except LLMConfigError as exc:
-            logger.error(
-                "SummarizerAnalyzer LLM config error for '%s': %s",
-                article.title[:60],
-                exc,
-            )
+        except ImportError as e:
+            logger.error("SummarizerAnalyzer import error: %s", e)
             return {}
-
         except Exception as exc:
             logger.error(
                 "SummarizerAnalyzer failed for '%s': %s",
